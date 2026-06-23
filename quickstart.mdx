@@ -1,47 +1,73 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Conductor in Minutes"
+sidebarTitle: "Quickstart"
+description: "Install Conductor on your Mac, connect a repository, create your first workspace, and run an AI coding agent in under five minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through everything you need to go from zero to a running AI coding agent. By the end, you will have Conductor installed, a repository connected, a workspace running on its own git branch, and an agent ready to take your first prompt.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Download Conductor">
+    Go to [conductor.build](https://conductor.build) and download the latest release. Open the downloaded file and drag **Conductor.app** into your `/Applications` folder, then launch it.
 
-    ```bash
-    npm install your-package
-    ```
+    <Note>
+      Conductor is a macOS app. It does not run on Windows or Linux.
+    </Note>
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="Add your repository">
+    In Conductor, click **Add Repository** and select the root folder of a local git repository. The repository must have a remote configured — Conductor fetches from `origin` when creating workspaces, so it needs a remote to pull the latest commits from.
+
+    Once added, your repository appears in the sidebar. Conductor displays its workspaces and lets you create new ones from here.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
+  <Step title="Create a workspace">
+    Select your repository and click **New Workspace**. Give it a name, then confirm.
+
+    Conductor will:
+    1. Fetch the latest commits from `origin`.
+    2. Create a new git worktree branched from your base branch (usually `origin/main`).
+    3. Run your `setup` script, if you have one configured.
+
+    The workspace appears in the list when it is ready. Your main checkout is untouched throughout.
+  </Step>
+
+  <Step title="Configure your repository">
+    For most projects, add a `.conductor/settings.toml` file at the root of your repository and commit it. This tells Conductor how to install dependencies and start your development server.
+
+    Here is a minimal example for a Node.js project:
+
+    ```toml
+    "$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+    [scripts]
+    setup = "npm install"
+    run = "npm run dev --port $CONDUCTOR_PORT"
+    run_mode = "concurrent"
     ```
+
+    - `setup` runs once when a workspace is created — use it to install dependencies or generate required files.
+    - `run` starts when you click the **Run** button in a workspace.
+    - `run_mode = "concurrent"` allows multiple workspaces to run their servers at the same time, each on its own port.
+
+    <Tip>
+      Use `$CONDUCTOR_PORT` in your `run` script instead of a hard-coded port number. Conductor allocates a unique block of 10 ports per workspace — `$CONDUCTOR_PORT` through `$CONDUCTOR_PORT+9` — so multiple workspaces can run their servers simultaneously without conflicts.
+    </Tip>
+
+    Commit `.conductor/settings.toml` so everyone on your team gets the same setup and run behavior automatically.
+  </Step>
+
+  <Step title="Run an agent">
+    Open a workspace in Conductor and click **Run** to start your development server (if you configured one). Then click the agent button and choose **Claude Code** or **Codex**.
+
+    Type your first prompt and the agent gets to work — reading, editing, and creating files entirely within this workspace's branch. When you are happy with the result, review the diff, open a pull request, and merge.
   </Step>
 </Steps>
 
 <Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+  Use `$CONDUCTOR_PORT` whenever your project supports a configurable port. Conductor assigns each workspace its own port range so you can run servers in multiple workspaces at the same time without collisions.
 </Tip>
+
+<Note>
+  Each workspace contains a gitignored `.context` directory. You can drop notes, task summaries, or handoff files there to share context between agents or teammates — nothing in `.context` is committed automatically.
+</Note>

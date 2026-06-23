@@ -1,0 +1,56 @@
+---
+title: "Review Agent Changes with Conductor's Diff Viewer"
+sidebarTitle: "Diff Viewer"
+description: "Conductor's built-in diff viewer shows every file changed by an agent. Inspect, comment on, and approve changes before merging to your main branch."
+---
+
+Before you merge an agent's work, Conductor's built-in diff viewer gives you a clear picture of every change made inside the workspace. You can browse modified files, read through additions and deletions line by line, and leave structured feedback — all without leaving the app. This makes it easy to catch problems early, before they reach your main branch.
+
+<Warning>
+  Always review an agent's diff before merging. Agents run with your local user permissions and can make broad changes across the codebase — including dependency updates, config edits, and deletions. A quick review prevents unexpected changes from landing in your main branch.
+</Warning>
+
+## Opening the diff viewer
+
+Navigate to the workspace you want to review, then click the **Diff** tab at the top of the workspace panel. Conductor shows you all files the agent changed since the workspace was created from the base branch. The diff reflects the full set of changes on the workspace branch relative to your configured base — typically `origin/main`.
+
+## Reviewing changes
+
+The diff viewer gives you several layers of detail to work through:
+
+**File tree of changes** — the left panel lists every file that was added, modified, or deleted. Files are grouped by directory so you can quickly orient yourself in large change sets. A colored indicator shows whether each file was added (green), modified (yellow), or deleted (red).
+
+**Inline additions and deletions** — select any file to see a line-by-line view of what changed. Added lines are highlighted in green; removed lines are highlighted in red. Context lines around each change help you understand the surrounding code without having to open the file separately.
+
+**Side-by-side and unified diff views** — switch between a unified view (additions and deletions interleaved in a single column) and a side-by-side view (original on the left, modified on the right). Use side-by-side for complex logic changes where you need to compare the before and after simultaneously.
+
+## Leaving feedback with DiffComment
+
+When you want to record a concern or flag something for the agent to address, use the `DiffComment` tool from inside Conductor. Click the line you want to annotate and leave your comment. These comments appear in the **Checks** panel inside the app so you have a single place to track outstanding feedback.
+
+`DiffComment` feedback stays inside Conductor by default — it is not posted to GitHub or any external code review tool unless you explicitly request that. This keeps in-progress review notes private until you are ready to open a pull request.
+
+## What to check before merging
+
+Work through this checklist before you approve and merge an agent's changes:
+
+<Steps>
+  <Step title="Check logic correctness">
+    Read the modified code carefully. Verify that the agent's implementation matches the intent of the task. Look for off-by-one errors, missing edge cases, or logic that works in the happy path but fails under unexpected input.
+  </Step>
+  <Step title="Check test coverage">
+    Confirm that new or changed behavior is covered by tests. If the agent added a feature or fixed a bug without adding tests, note it with a `DiffComment` before merging.
+  </Step>
+  <Step title="Check for behavior changes">
+    Look for changes that affect existing behavior beyond the stated task — renamed exports, altered function signatures, changed defaults, or removed functionality. These can break callers that you did not intend to touch.
+  </Step>
+  <Step title="Check dependency additions">
+    Review any changes to `package.json`, `Cargo.toml`, `pyproject.toml`, or other package manifests. Confirm that new dependencies are intentional, well-maintained, and appropriately licensed for your project.
+  </Step>
+  <Step title="Check for secrets or credentials">
+    Scan the diff for API keys, tokens, passwords, connection strings, or any other sensitive data that should not be committed to version control. Remove secrets immediately and rotate any that were exposed.
+  </Step>
+  <Step title="Leave DiffComment feedback or approve">
+    If you find issues, leave `DiffComment` notes on the relevant lines and send the agent back to address them. Once all feedback is resolved and the checklist passes, proceed to the Checks panel to confirm CI and PR readiness before merging.
+  </Step>
+</Steps>

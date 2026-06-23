@@ -1,0 +1,118 @@
+---
+title: "Conductor Frequently Asked Questions"
+sidebarTitle: "FAQ"
+description: "Answers to the most common questions about Conductor, including macOS support, agent types, workspace isolation, and settings configuration."
+---
+
+These are the questions that come up most often when teams start using Conductor. If you do not find what you are looking for here, visit [conductor.build/docs](https://conductor.build/docs) for the full reference documentation.
+
+<Accordion title="Is Conductor available on Windows or Linux?">
+  No. Conductor is a macOS app only. It is not available on Windows or Linux.
+</Accordion>
+
+<Accordion title="Which AI agents does Conductor support?">
+  Conductor supports **Claude Code** (Anthropic) and **Codex** (OpenAI). Both agents run locally on your Mac. You need the respective CLI tool installed before Conductor can launch that agent type:
+
+  - **Claude Code** — install the Claude Code CLI from Anthropic.
+  - **Codex** — install the Codex CLI from OpenAI.
+
+  Once the CLI is installed, Conductor detects it and makes that agent type available when you create a workspace.
+</Accordion>
+
+<Accordion title="Does my code leave my machine?">
+  Conductor runs agents locally on your Mac. Your code and conversation history stay on your machine unless you explicitly use a cloud workspace or connect to a provider that processes data remotely (such as the Anthropic or OpenAI APIs, which receive your prompts and code context as part of normal operation).
+
+  To enable Enterprise data privacy controls — which restrict how data is handled when communicating with AI providers — set the following in your repository or user settings:
+
+  ```toml
+  enterprise_data_privacy = true
+  ```
+
+  See the [privacy reference](https://conductor.build/docs/reference/privacy) for the full details of what this setting controls.
+</Accordion>
+
+<Accordion title="What is a git worktree?">
+  A git worktree is a linked checkout of a repository at a different path on disk. The repository's history and refs are shared, but each worktree has its own working directory and checked-out branch.
+
+  Each Conductor workspace is a separate worktree. This means multiple agents can work on the same repository simultaneously — each on its own branch, in its own directory — without interfering with each other or with your main checkout. You can keep working in your primary checkout while agents run in their own workspaces.
+</Accordion>
+
+<Accordion title="Can I run multiple workspaces at the same time?">
+  Yes, if you configure your repository for concurrent runs. Set `run_mode = "concurrent"` in `.conductor/settings.toml` and update your run script to use the `$CONDUCTOR_PORT` environment variable so each workspace binds to a unique port:
+
+  ```toml
+  [scripts]
+  run = "pnpm dev --port $CONDUCTOR_PORT"
+  run_mode = "concurrent"
+  ```
+
+  Conductor allocates ten consecutive ports to each workspace (`$CONDUCTOR_PORT` through `$CONDUCTOR_PORT+9`), so companion services can use nearby ports without colliding.
+
+  If your project depends on a shared resource that cannot be made workspace-specific — such as a single local database, a fixed port, or a shared Docker stack — use `run_mode = "nonconcurrent"` instead. Conductor will only allow one workspace to run at a time.
+</Accordion>
+
+<Accordion title="How do I share .env files with workspaces?">
+  Use **Files to copy**. Conductor copies matching files from the repository root into each new workspace automatically.
+
+  **Option 1 — `.worktreeinclude` file:** Create a `.worktreeinclude` file at the repository root and add your file globs, one per line:
+
+  ```
+  .env
+  .env.local
+  config/*.local.json
+  ```
+
+  **Option 2 — `file_include_globs` in settings.toml:**
+
+  ```toml
+  file_include_globs = ".env*\nconfig/*.local.json\n"
+  ```
+
+  If neither is configured, Conductor defaults to copying files matching `.env*`. The source file must exist in the repository root directory for Conductor to copy it.
+</Accordion>
+
+<Accordion title="How do I keep settings private and not committed to git?">
+  Use one of two private settings files:
+
+  - **Per-repository personal settings:** `<repo>/.conductor/settings.local.toml` — applies only to your machine for that repository. Add `.conductor/settings.local.toml` to your `.gitignore` so it is never committed.
+  - **Cross-repository personal settings:** `~/.conductor/settings.toml` — applies to your user account across all repositories on your Mac.
+
+  Settings precedence (highest to lowest): managed → repository local → repository shared → user shared → built-in defaults. Personal settings in `settings.local.toml` override the shared `settings.toml` that teammates see.
+</Accordion>
+
+<Accordion title="What is the .context directory?">
+  Conductor creates a `.context` directory inside each workspace. It is gitignored, so its contents never appear in the repository diff or get committed.
+
+  Agents use `.context` to store notes, plans, intermediate outputs, and handoff files. When you chain agents — having one agent hand off work to another — `.context` is the shared scratchpad they read and write without polluting the repository history. You can also place your own notes or instructions there for agents to pick up.
+</Accordion>
+
+<Accordion title="Can I customize the prompts Conductor uses for PR creation, code review, and other actions?">
+  Yes. Add a `[prompts]` section to `.conductor/settings.toml` and set any of the following keys:
+
+  ```toml
+  [prompts]
+  general = "Prefer small, reviewable changes and run the narrowest relevant tests."
+  code_review = "Focus on correctness, missing tests, and behavior changes."
+  create_pr = "Include a summary of changes, motivation, and testing steps."
+  rename_branch = "Use the format feat/<short-description> or fix/<short-description>."
+  resolve_merge_conflicts = "Prefer workspace branch changes unless the base change is a security fix."
+  ```
+
+  - `general` — applies to every agent action in the repository as a baseline instruction.
+  - `code_review` — used when Conductor runs a code review.
+  - `create_pr` — used when Conductor generates a PR description.
+  - `rename_branch` — used when Conductor renames a workspace branch.
+  - `resolve_merge_conflicts` — used when Conductor resolves merge conflicts.
+</Accordion>
+
+<Accordion title="What happens to a workspace after I merge?">
+  By default, the workspace stays in Conductor after a merge. You can configure Conductor to archive it automatically by setting `git.archive_on_merge = true` in `.conductor/settings.toml`:
+
+  ```toml
+  [git]
+  archive_on_merge = true
+  delete_branch_on_archive = true
+  ```
+
+  When `archive_on_merge` is enabled, Conductor detects the merge, runs the archive script (if you have configured one), and archives the workspace. Setting `delete_branch_on_archive = true` also deletes the remote branch so your repository stays clean.
+</Accordion>

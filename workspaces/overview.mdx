@@ -1,0 +1,61 @@
+---
+title: "Workspaces: Isolated Environments for Every Agent"
+sidebarTitle: "Overview"
+description: "Each Conductor workspace is an independent git worktree on its own branch, giving every AI agent a clean, isolated place to work."
+---
+
+Every AI agent in Conductor works inside its own **workspace** — a fully isolated copy of your repository where it can read files, write code, and run scripts without touching anything else. Workspaces are the foundation of how Conductor keeps parallel agents from stepping on each other's work.
+
+## What is a workspace?
+
+A workspace is a [git worktree](https://git-scm.com/docs/git-worktree) checked out on its own dedicated branch. When you create a workspace, Conductor fetches from `origin` first, then creates the worktree from the latest remote commit on your configured base branch (typically `origin/main`). This means every new workspace starts fresh from the most recent shared state — even if your local root checkout is behind.
+
+Each workspace has its own directory on disk. The agent assigned to that workspace runs entirely inside that directory, so file reads, writes, and script executions are all scoped to that branch. Two agents working in two workspaces never share a working tree.
+
+<Note>
+  Conductor fetches from `origin` before creating a workspace, so your new branch always starts from the latest remote commit — not from wherever your local root branch happens to be.
+</Note>
+
+## Workspace lifecycle
+
+<Steps>
+  <Step title="Created">
+    You create a new workspace in the Conductor app. Conductor fetches from `origin`, creates a git worktree, and checks out a new branch from the base branch's latest commit.
+  </Step>
+  <Step title="Setup script runs">
+    If you have a `scripts.setup` command configured, Conductor runs it automatically inside the workspace directory. Use this step to install dependencies, generate files, or prepare anything the agent will need.
+  </Step>
+  <Step title="Agent works">
+    You assign an agent (Claude Code or Codex) to the workspace and give it instructions. The agent reads and modifies files, runs commands, and commits changes — all within its isolated branch.
+  </Step>
+  <Step title="Review & merge">
+    When the agent finishes, you review its changes in Conductor's diff viewer, run checks, and merge the branch into your base branch when you're satisfied.
+  </Step>
+  <Step title="Archive">
+    You archive the workspace when it's no longer needed. The `scripts.archive` command runs first if configured, then Conductor marks the workspace as archived. Optionally, the branch can be deleted automatically.
+  </Step>
+</Steps>
+
+## The `.context` directory
+
+Every workspace contains a gitignored `.context` directory. This directory exists specifically for notes, handoff files, and any other context you want to pass between agents or preserve across sessions — without committing that material to the branch itself.
+
+Because `.context` is gitignored, its contents stay local to the workspace and won't appear in diffs or pull requests. Common uses include:
+
+- **Handoff notes** — instructions left by one agent for the next
+- **Research summaries** — background context an agent gathered during exploration
+- **Intermediate outputs** — scratch files, plans, or outlines that guided the work but aren't part of the final change
+
+<Tip>
+  You can pre-populate `.context` with background information before an agent starts. Drop in any relevant notes, prior decisions, or architecture docs so the agent has context from the very beginning.
+</Tip>
+
+## Workspace vs. repository root
+
+Conductor distinguishes between the **repository root** and individual **workspaces**.
+
+The repository root is the main git directory on disk — the checkout where your base branch (e.g., `main`) lives. Conductor uses it as the source of truth when creating new workspaces, but agents don't work there directly.
+
+Workspaces are separate worktrees created alongside the root. They share the same git object store (so they're space-efficient), but each has its own working directory and branch. Scripts and agents always run from the workspace directory, not from the root.
+
+You can reference the root from within a workspace script using the `CONDUCTOR_ROOT_PATH` environment variable whenever you need to access a file that lives only at the repository root.

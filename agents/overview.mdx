@@ -1,0 +1,55 @@
+---
+title: "AI Agents in Conductor: Claude Code and Codex"
+sidebarTitle: "Overview"
+description: "Conductor runs Claude Code and Codex agents locally on your Mac inside isolated workspace directories, with controls for mode, reasoning, and behavior."
+---
+
+Conductor runs AI coding agents locally on your Mac. Your code, API keys, and conversation never leave your machine unless you explicitly configure a cloud workspace. Each agent session works inside an isolated git worktree, so agents can run in parallel on the same repository without interfering with each other.
+
+## Supported agents
+
+Conductor currently supports two agents:
+
+- **Claude Code** — Anthropic's coding agent, running locally inside each workspace.
+- **Codex** — OpenAI's coding agent, also running locally on your Mac.
+
+Both agents are **macOS only**. Conductor does not support Windows or Linux.
+
+<CardGroup cols={2}>
+  <Card title="Claude Code" icon="robot" href="/agents/claude-code">
+    Run Anthropic's Claude Code with plan mode, checkpoints, MCP tools, and custom instruction files.
+  </Card>
+  <Card title="Codex" icon="code" href="/agents/codex">
+    Run OpenAI's Codex with personality controls, provider configuration, and parallel workspace support.
+  </Card>
+</CardGroup>
+
+## How agents run
+
+Each agent runs inside a workspace directory that corresponds to a git worktree on its own branch. When Conductor creates a workspace, it branches from the repository's configured base branch (for example, `origin/main`) and starts the agent inside that directory.
+
+Agents run with your local user permissions — the same access you have when working in a terminal. The agent can read and write any file inside the workspace's git worktree. It does not automatically have access to files outside that workspace unless you configure tools like MCP that explicitly extend its reach.
+
+## Agent modes
+
+Conductor gives you two modes for controlling how an agent begins work on a task:
+
+**Plan mode** has the agent write a structured plan before it executes any changes. The agent describes the steps it intends to take, and you can review and adjust the plan before it proceeds. Plan mode is well suited for complex tasks, large refactors, or any change where you want visibility into the agent's approach before code is touched.
+
+**Fast mode** has the agent execute immediately without stopping to plan. Use fast mode for straightforward, well-scoped tasks where the path forward is clear and speed matters more than an explicit review step.
+
+You can set the default mode in Conductor's settings and switch modes per session as needed.
+
+## Model reasoning controls
+
+Conductor exposes reasoning depth controls that let you tune how much effort the underlying model spends reasoning through a problem before responding. Higher reasoning settings produce more deliberate, thorough outputs but take longer to complete. You can adjust reasoning depth per session to match the complexity of the task at hand.
+
+## Instruction files
+
+You can provide instruction files that guide agent behavior for a specific repository. An instruction file is read by the agent at the start of each session and can describe conventions, constraints, preferred patterns, or any context the agent should keep in mind while working in that codebase. This is useful for encoding project-specific rules that you would otherwise have to repeat in every prompt.
+
+## Todos and slash commands
+
+During an active session, agents support **todo tracking** — a lightweight task list that the agent maintains as it works through a multi-step problem. You can inspect the current todo list to understand what the agent plans to do next.
+
+Agents also respond to **slash commands** during a session, giving you in-conversation shortcuts for common actions like resuming context, clearing history, or triggering specific behaviors.

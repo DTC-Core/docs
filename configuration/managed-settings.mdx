@@ -1,0 +1,86 @@
+---
+title: "Managed Settings for Organization-Wide Conductor Config"
+sidebarTitle: "Managed Settings"
+description: "Managed settings let your organization enforce Conductor configuration across all team members' machines, overriding user and repository settings."
+---
+
+Organizations can enforce specific Conductor settings across every team member's Mac by deploying a managed settings file. When Conductor finds a managed settings file, it applies those values with the highest priority in the settings hierarchy — overriding anything in user settings, repository settings, or repository-local settings. Conductors Settings UI disables controls that are governed by managed settings so users can see that values are managed externally.
+
+<Note>
+Managed settings are provisional. The supported settings and file format may change in future Conductor releases.
+</Note>
+
+## What managed settings do
+
+When a managed settings file is present on a machine:
+
+- **Managed values override everything else.** They take precedence over user settings (`~/.conductor/settings.toml`), repository settings (`.conductor/settings.toml`), and repository-local settings (`.conductor/settings.local.toml`).
+- **Conductor disables matching UI controls.** Settings that are governed by managed values appear locked in the Conductor Settings panel, preventing users from changing them in the app.
+- **Applied at agent launch time.** Managed values are applied every time Conductor starts an agent, not just at app startup.
+
+## File location
+
+Conductor reads managed settings from:
+
+- **Recommended:** `~/.conductor/settings.managed.toml`
+- **Legacy (still read):** `~/.conductor/settings.managed.json`
+
+Deploy `settings.managed.toml` to each team member's Mac using your organization's MDM solution (Jamf, Kandji, Mosyle) or a dotfiles management system. The file lives in the user's home directory under `.conductor/`.
+
+## Supported managed settings
+
+<ParamField path="enterprise_data_privacy" type="boolean">
+  Enables Enterprise data privacy mode. When `true`, Conductor restricts how conversation data is handled and disables controls that could expose data to third parties.
+</ParamField>
+
+<ParamField path="claude_code_executable_path" type="string">
+  Override the path to the Claude Code executable. Useful when your organization installs Claude Code in a non-standard location or manages its own distribution.
+</ParamField>
+
+<ParamField path="models.default" type="string">
+  Set the default model used when creating new agent sessions. Must be a model identifier supported by Conductor.
+</ParamField>
+
+<ParamField path="environmentVariables.local" type="object">
+  Environment variables injected into local (Mac) workspace agent sessions. Use this to point agents at an internal LLM proxy or set organization-wide API configuration.
+</ParamField>
+
+<ParamField path="environmentVariables.cloud" type="object">
+  Environment variables injected into cloud workspace agent sessions.
+</ParamField>
+
+### Complete example
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.toml.json"
+
+enterprise_data_privacy = true
+claude_code_executable_path = "/usr/local/bin/claude"
+
+[models]
+default = "claude-opus-4-5"
+
+[environmentVariables.local]
+ANTHROPIC_BASE_URL = "https://your-proxy.example.com"
+
+[environmentVariables.cloud]
+ANTHROPIC_BASE_URL = "https://your-proxy.example.com"
+```
+
+The `$schema` line enables editor autocomplete for all valid managed settings keys.
+
+## Precedence
+
+Managed settings sit at the top of the settings hierarchy — they win over every other source:
+
+1. **Managed settings** ← highest priority
+2. Repository local settings
+3. Repository shared settings
+4. User settings
+5. Built-in defaults
+
+This means a user cannot override a managed setting by editing their `~/.conductor/settings.toml` or a repository's `.conductor/settings.toml`. If a managed setting and a user setting conflict, the managed value always wins.
+
+<Info>
+For information on how `enterprise_data_privacy` affects how Conductor handles conversation data, see the Privacy and Security documentation.
+</Info>

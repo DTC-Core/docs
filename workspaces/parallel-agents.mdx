@@ -1,0 +1,90 @@
+---
+title: "Run Multiple AI Agents in Parallel on One Repo"
+sidebarTitle: "Parallel Agents"
+description: "Conductor lets you run Claude Code and Codex agents simultaneously in separate workspaces, dramatically speeding up complex development tasks."
+---
+
+Conductor is built for parallelism. Instead of waiting for one agent to finish before starting the next, you can run several agents at the same time — each in its own isolated workspace — and tackle multiple parts of your project simultaneously. A task that might take hours in sequence can finish in a fraction of the time.
+
+## Why run agents in parallel?
+
+Because each workspace is an independent git worktree on its own branch, agents can't accidentally overwrite each other's work. That isolation is what makes parallelism safe. You can, for example, have four agents running at the same time:
+
+- One fixing a reported bug on `fix/login-timeout`
+- One writing integration tests on `feat/auth-tests`
+- One refactoring the data access layer on `refactor/db-queries`
+- One updating the API documentation on `docs/api-v2`
+
+Each agent works in its own directory, on its own branch. When they're all done, you review each workspace's diff independently and merge in whatever order makes sense.
+
+<Tip>
+  Parallel agents work best when the tasks are independent. If two tasks touch the same files heavily, prefer running them in sequence to reduce merge conflicts later.
+</Tip>
+
+## Concurrent vs. nonconcurrent mode
+
+The `scripts.run_mode` setting controls whether multiple workspaces can run their run scripts at the same time. This is separate from creating workspaces in parallel — it specifically governs whether the **Run button** can be active in multiple workspaces simultaneously.
+
+### Concurrent mode (default)
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+run = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+```
+
+In `concurrent` mode, multiple workspaces can each have their run scripts active at the same time. Conductor assigns every workspace a unique port via `CONDUCTOR_PORT`, so each dev server listens on a different port and they don't conflict.
+
+Use `concurrent` mode when your project supports a configurable port and doesn't depend on shared local resources like a single database or fixed-port service.
+
+### Nonconcurrent mode
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+run = "npm run dev"
+run_mode = "nonconcurrent"
+```
+
+In `nonconcurrent` mode, only one workspace's run script can be active at a time. When you start the run script in a new workspace, Conductor stops it in any other workspace that has it running.
+
+Use `nonconcurrent` mode when your project depends on a fixed port, a single local database, a shared Docker stack, or any other resource that can't be made workspace-specific.
+
+<Warning>
+  Don't use `concurrent` mode if your run script binds to a fixed port, connects to a single shared local database, or starts a Docker Compose stack that assumes it's the only instance running. In those cases, `nonconcurrent` is the right choice, or you'll see port conflicts and data corruption between workspaces.
+</Warning>
+
+## Port allocation
+
+When Conductor runs a workspace script in `concurrent` mode, it injects a `CONDUCTOR_PORT` environment variable with a port number unique to that workspace. Conductor actually reserves a **range of ten ports** for each workspace: `CONDUCTOR_PORT` through `CONDUCTOR_PORT + 9`.
+
+This means you can use all ten ports for different processes within the same workspace without worrying about collisions with other workspaces:
+
+```bash
+# In scripts.run — use the primary port for the app server
+# and the next port for a background worker
+concurrently \
+  "next dev --port $CONDUCTOR_PORT" \
+  "node workers/queue.js --port $((CONDUCTOR_PORT + 1))"
+```
+
+<Tip>
+  When your run script starts multiple long-running processes, use a process manager like [`concurrently`](https://github.com/open-cli-tools/concurrently) rather than backgrounding commands with `&`. This keeps all processes in the same process group so Conductor can cleanly stop them all when you close the workspace.
+</Tip>
+
+## Spotlight testing
+
+Some projects can't run cleanly from an arbitrary git worktree directory. They may depend on build artifacts that only exist at the repository root, rely on paths relative to the original checkout, or require a single heavy local development stack.
+
+For those projects, **Spotlight testing** lets agents work in their isolated workspace branches while the actual run script executes from the repository root. Enable it in `.conductor/settings.toml`:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+spotlight_testing = true
+```
+
+With Spotlight testing enabled, agents still get isolated workspaces for editing code, but testing and running happens against the root directory — avoiding the issues that would arise from running from a worktree.

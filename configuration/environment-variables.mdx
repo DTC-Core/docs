@@ -1,0 +1,91 @@
+---
+title: "Environment Variables in Conductor Workspaces"
+sidebarTitle: "Environment Variables"
+description: "Use Conductor's built-in environment variables and configure custom variables to pass secrets, API keys, and settings to agents and scripts."
+---
+
+Conductor injects a set of built-in environment variables into every workspace, giving your scripts and agents access to workspace paths, allocated ports, and context about where the workspace is running. You can also define custom environment variables in `.conductor/settings.toml` to pass API keys, base URLs, or other configuration to the agents Conductor launches.
+
+## Built-in Conductor variables
+
+These variables are available in all `setup`, `run`, and `archive` scripts, and are also passed to agent processes:
+
+| Variable | Value |
+|----------|-------|
+| `CONDUCTOR_WORKSPACE_NAME` | The name of the workspace |
+| `CONDUCTOR_WORKSPACE_PATH` | Absolute path to the workspace directory (the git worktree) |
+| `CONDUCTOR_ROOT_PATH` | Absolute path to the repository root directory |
+| `CONDUCTOR_DEFAULT_BRANCH` | The default branch name (usually `main`) |
+| `CONDUCTOR_PORT` | The first of 10 ports allocated to this workspace |
+| `CONDUCTOR_IS_LOCAL` | `1` when running on your Mac, `0` in a cloud workspace |
+
+## CONDUCTOR_PORT in depth
+
+Conductor allocates a block of **10 ports** to each workspace — `CONDUCTOR_PORT` through `CONDUCTOR_PORT + 9`. This means multiple workspaces can run local servers simultaneously without port conflicts, as long as each one uses its allocated range.
+
+Use `$CONDUCTOR_PORT` for your primary server in run scripts:
+
+```toml
+[scripts]
+run = "npm run dev --port $CONDUCTOR_PORT"
+```
+
+Use arithmetic expansion to assign additional ports to companion services:
+
+```toml
+[scripts]
+run = "npx concurrently \"npm run api --port $CONDUCTOR_PORT\" \"npm run worker --port $((CONDUCTOR_PORT+1))\""
+```
+
+<Note>
+Port allocation only helps when your run script actually uses `$CONDUCTOR_PORT`. If your project hard-codes a port like `3000`, multiple simultaneous workspaces will conflict. Update your dev server config to accept the port as an argument and set `run_mode = "nonconcurrent"` until you do.
+</Note>
+
+## Custom environment variables
+
+Define custom environment variables in `.conductor/settings.toml` under `[environment_variables]`. Conductor passes these to agents when it launches them in the workspace.
+
+Use the top-level `[environment_variables]` table for variables that apply everywhere (both local Mac workspaces and cloud workspaces). Use `[environment_variables.cloud]` for variables that should only apply in cloud workspaces:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[environment_variables]
+ANTHROPIC_BASE_URL = "https://api.example.com"
+
+[environment_variables.cloud]
+OPENAI_BASE_URL = "https://openai.example.com"
+```
+
+Common uses for custom environment variables include:
+
+- Pointing agents at an internal LLM proxy instead of the public API
+- Setting a custom `ANTHROPIC_BASE_URL` for enterprise API access
+- Passing a feature flag or environment name to the dev server
+
+## Using CONDUCTOR_IS_LOCAL
+
+`CONDUCTOR_IS_LOCAL` is `1` on your Mac and `0` in cloud workspaces. Use it in setup or run scripts to conditionally run steps that only make sense locally — for example, opening a browser tab or starting a local tunnel:
+
+```bash
+if [ "$CONDUCTOR_IS_LOCAL" = "1" ]; then
+  open "http://localhost:$CONDUCTOR_PORT"
+fi
+```
+
+You can inline this in a `settings.toml` run script using shell short-circuit syntax:
+
+```toml
+[scripts]
+run = "npm run dev --port $CONDUCTOR_PORT && [ \"$CONDUCTOR_IS_LOCAL\" = \"1\" ] && open \"http://localhost:$CONDUCTOR_PORT\" || true"
+```
+
+For clarity with multi-step logic, consider extracting the script to a shell file in your repository and calling it from `run`.
+
+## Secrets and .env files
+
+<Tip>
+For secrets that belong in a `.env` file — like `DATABASE_URL` or `STRIPE_SECRET_KEY` — prefer using **Files to copy** (`.worktreeinclude` or `file_include_globs`) to copy the file from your repository root into each new workspace automatically. This keeps secrets out of `settings.toml` and ensures agents can read them directly from the file system the way your app expects.
+</Tip>
+
+Environment variables in `[environment_variables]` are committed to `settings.toml`, so they're suitable for non-secret configuration like base URLs and feature flags. For anything sensitive, use Files to copy to distribute a `.env` file instead, or store the value in `settings.local.toml` (which you keep out of version control).

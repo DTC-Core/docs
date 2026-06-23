@@ -1,0 +1,88 @@
+---
+title: "Merge Agent Work from Conductor Workspaces"
+sidebarTitle: "Merge"
+description: "Learn how to open pull requests, handle merge conflicts, and merge agent work from Conductor workspaces into your main branch."
+---
+
+Once you have reviewed the diff and confirmed that checks pass, you are ready to move the agent's work from its workspace branch into your main branch. Conductor provides actions for each step of that flow — opening a PR, resolving conflicts, merging, and cleaning up the workspace afterward — so you can complete the entire process without leaving the app.
+
+<Tip>
+  Use the `prompts.general` setting to establish coding standards that apply to every agent action in a repository. This is the right place to set expectations about commit style, testing requirements, or documentation conventions so every agent — across PR creation, conflict resolution, and code review — follows the same baseline.
+
+  ```toml
+  [prompts]
+  general = "Prefer small, reviewable changes and run the narrowest relevant tests."
+  ```
+</Tip>
+
+## Opening a pull request
+
+In the workspace panel, use the **Create PR** action. Conductor opens a pull request from the workspace branch to your configured base branch.
+
+To have Conductor generate a meaningful PR description automatically, add a `create_pr` prompt to `.conductor/settings.toml`:
+
+```toml
+[prompts]
+create_pr = "Include a summary of changes, motivation, and testing steps."
+```
+
+With this prompt set, Conductor instructs the agent to draft a PR description following your template before opening the PR. The result is a consistent, reviewable description every time — without you having to write it manually.
+
+## Resolving merge conflicts
+
+If your workspace branch has fallen behind the base branch, the workspace will show a merge conflict warning. Use the **Resolve Merge Conflicts** action to address this.
+
+Conductor can prompt an agent to handle conflict resolution automatically. Configure the behavior with `prompts.resolve_merge_conflicts`:
+
+```toml
+[prompts]
+resolve_merge_conflicts = "Resolve conflicts by preferring the workspace branch changes unless the base branch change is a dependency update or security fix."
+```
+
+After resolution, review the result in the diff viewer before proceeding. Conflict resolution is a high-risk operation — always verify that the merged output is correct.
+
+## Renaming branches before PR
+
+If the workspace branch name was auto-generated and does not describe the change clearly, use the **Rename Branch** action before opening the PR. Customize how Conductor names branches with `prompts.rename_branch`:
+
+```toml
+[prompts]
+rename_branch = "Use the format feat/<short-description> or fix/<short-description>."
+```
+
+Rename the branch before opening the PR so the branch name in GitHub matches the PR content.
+
+## Full merge flow
+
+<Steps>
+  <Step title="Review the diff">
+    Open the **Diff** tab and work through the full set of changes. Leave `DiffComment` feedback on anything that needs to be addressed before merging.
+  </Step>
+  <Step title="Run checks">
+    Open the **Checks** panel and confirm that all CI checks pass, all DiffComment feedback is resolved, and the PR has required approvals. Run the project locally if you want to verify behavior directly.
+  </Step>
+  <Step title="Open a pull request">
+    Use the **Create PR** action. If you have configured `prompts.create_pr`, Conductor generates a PR description for you. Review the description and submit.
+  </Step>
+  <Step title="Resolve conflicts (if any)">
+    If the base branch has moved ahead of your workspace branch, use the **Resolve Merge Conflicts** action. Review the resolved diff before continuing.
+  </Step>
+  <Step title="Merge">
+    Once the PR is approved and all checks pass, merge from GitHub or from the Conductor workspace panel.
+  </Step>
+  <Step title="Archive the workspace">
+    After merging, archive the workspace to keep your Conductor project tidy. If you have configured automatic archiving, Conductor handles this for you.
+  </Step>
+</Steps>
+
+## After merging
+
+Conductor can automatically archive the workspace when a merge is detected. Enable this with `git.archive_on_merge = true`. If you also want to remove the remote branch, set `git.delete_branch_on_archive = true`:
+
+```toml
+[git]
+archive_on_merge = true
+delete_branch_on_archive = true
+```
+
+With these settings, merging a PR triggers the archive script (if configured), archives the workspace in Conductor, and deletes the remote branch — so your repository and workspace list stay clean without any manual cleanup.

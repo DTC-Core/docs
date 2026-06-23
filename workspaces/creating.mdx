@@ -1,0 +1,110 @@
+---
+title: "Create and Manage Conductor Workspaces"
+sidebarTitle: "Creating"
+description: "Learn how to create new workspaces in Conductor, configure the base branch, and manage workspace setup with scripts."
+---
+
+Creating a workspace in Conductor takes a few seconds. Behind the scenes, Conductor fetches the latest changes from your remote, creates an isolated git worktree, runs your setup script, and hands the workspace to your agent — ready to work. This page walks through each part of that process so you can configure it exactly the way you need.
+
+## Creating a workspace
+
+To create a new workspace, open Conductor, select your repository, and click **New Workspace**. Conductor will:
+
+1. Fetch from `origin` to ensure it has the latest remote state.
+2. Create a new git worktree and branch from your configured base branch.
+3. Run your `scripts.setup` command inside the new workspace directory.
+
+Once setup completes, the workspace appears in your workspace list and is ready to receive an agent.
+
+<Note>
+  You can create as many workspaces as you need for a repository. Each workspace gets its own branch and working directory, so they're fully independent of each other.
+</Note>
+
+## Base branch
+
+New workspaces always start from the latest remote commit on your configured base branch. By default, this is `origin/main`. When Conductor creates a workspace, it fetches from `origin` first — so even if your local root checkout is several commits behind, the new workspace starts from the current remote tip.
+
+To change the base branch for a repository, update it in the repository settings within Conductor. All subsequently created workspaces will branch from that new base.
+
+## Naming and branching
+
+Conductor automatically names the branch created for each workspace. You can control the naming format using two settings in `.conductor/settings.toml`:
+
+- **`git.branch_prefix_type`** — determines whether Conductor generates a prefix from the workspace name, a timestamp, or another source.
+- **`git.branch_prefix`** — sets a fixed string that appears at the start of every branch name for the repository (for example, `feature/` or your team name).
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[git]
+branch_prefix = "ai/"
+```
+
+With this config, every workspace branch Conductor creates will start with `ai/`, making it easy to identify agent-created branches in your git history or on GitHub.
+
+## The setup script
+
+The setup script runs automatically every time Conductor creates a new workspace. Use it to install dependencies, generate configuration files, build assets, or run any other one-time preparation the workspace needs before the agent starts.
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+```
+
+You can run multiple commands by chaining them:
+
+```toml
+[scripts]
+setup = "npm install && npm run generate"
+```
+
+Setup scripts run from the workspace directory using a non-interactive `zsh` shell. If your script depends on toolchain setup normally handled by your interactive shell profile, include that setup explicitly in the script itself.
+
+<Tip>
+  Use the `CONDUCTOR_IS_LOCAL` environment variable to run certain steps only on your Mac and skip them in cloud workspaces:
+
+  ```bash
+  if [ "$CONDUCTOR_IS_LOCAL" = "1" ]; then
+    # Steps that only make sense locally
+    brew services start postgresql
+  fi
+  ```
+</Tip>
+
+### Keep the root branch current
+
+New workspaces always start from the latest *remote* commit, but the branch checked out in your repository root isn't automatically updated. If you want to keep the root in sync, add a fast-forward pull to your setup script using `CONDUCTOR_ROOT_PATH`:
+
+```bash
+git -C "$CONDUCTOR_ROOT_PATH" fetch --prune origin \
+  && git -C "$CONDUCTOR_ROOT_PATH" pull --ff-only || true
+```
+
+The `|| true` prevents setup from failing if the root branch can't fast-forward (for example, if you have local commits on it).
+
+## Archiving workspaces
+
+When you're finished with a workspace — after merging, closing, or abandoning the work — archive it to keep your workspace list clean. Archiving:
+
+1. Runs your `scripts.archive` command (if configured) inside the workspace directory.
+2. Marks the workspace as archived in Conductor.
+3. Optionally deletes the branch, depending on your settings.
+
+You can configure archive behavior in `.conductor/settings.toml`:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[git]
+delete_branch_on_archive = true
+archive_on_merge = true
+```
+
+- **`git.delete_branch_on_archive`** — when `true`, Conductor deletes the workspace's git branch when you archive it.
+- **`git.archive_on_merge`** — when `true`, Conductor automatically archives the workspace after you merge its branch.
+
+<Note>
+  The archive script is a good place to run cleanup tasks — stopping local services, removing temporary databases, or posting a summary. It runs before the workspace is marked archived, so it still has full access to the workspace directory.
+</Note>

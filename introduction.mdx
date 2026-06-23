@@ -1,0 +1,59 @@
+---
+title: "Conductor: AI Coding Agents for Your Mac"
+sidebarTitle: "Introduction"
+description: "Learn what Conductor is, how it works, and why running agents in isolated git worktree workspaces accelerates your development workflow."
+---
+
+Conductor is a macOS app for developers who want to move faster with AI coding agents without sacrificing control over their codebase. It lets you run Claude Code and Codex agents in parallel, each inside a fully isolated git worktree workspace, so you can explore multiple approaches, ship features concurrently, and review each agent's work before it ever touches your main branch.
+
+<Note>
+  Conductor is a Mac-only app. It does not run on Windows or Linux.
+</Note>
+
+## How Conductor works
+
+Conductor organizes your work around two building blocks: **repositories** and **workspaces**.
+
+When you add a repository to Conductor, it tracks the root directory of that git repo alongside every workspace you create from it. Each **workspace** is a separate [git worktree](https://git-scm.com/docs/git-worktree) — a full, independent checkout of the repository — living on its own branch. The workspaces sit alongside your main checkout on disk without interfering with it.
+
+When you create a new workspace, Conductor fetches the latest commits from `origin` first, then branches from your configured base (typically `origin/main`). This means your workspace always starts from the freshest remote state, even if your local main branch is behind. Conductor then runs your `setup` script automatically so the workspace is ready to use immediately.
+
+Agents run locally on your Mac with your own user permissions. There are no shared servers or remote sandboxes involved in the default setup — the agent process runs right on your machine, inside the workspace directory.
+
+## Supported agents
+
+Conductor currently supports two agent types:
+
+<CardGroup cols={2}>
+  <Card title="Claude Code" icon="robot">
+    Anthropic's agentic coding tool, running locally via the Claude Code CLI. Configure your provider and model in Conductor's Settings.
+  </Card>
+  <Card title="Codex" icon="microchip">
+    OpenAI's CLI-based coding agent. Conductor supports configurable Codex personality and model settings per workspace.
+  </Card>
+</CardGroup>
+
+Both agents run locally on macOS. You can run multiple instances of the same agent type in parallel across different workspaces.
+
+## Key concepts
+
+Here is a quick map of the ideas you will encounter throughout the docs.
+
+**Workspaces** are the unit of work in Conductor. Each workspace is a git worktree on its own branch. You create one per task, feature, or experiment. See [Workspaces overview](/workspaces/overview).
+
+**Branches** are created automatically when you create a workspace. Conductor names branches based on your configured prefix and the workspace name. Each workspace owns exactly one branch.
+
+**Settings files** control how Conductor prepares and runs your repository. There are four files in the hierarchy, from highest to lowest precedence:
+
+- `~/.conductor/settings.managed.toml` — organization-controlled overrides
+- `<repo>/.conductor/settings.local.toml` — your personal settings for one repo (gitignored)
+- `<repo>/.conductor/settings.toml` — shared team settings, committed to git
+- `~/.conductor/settings.toml` — your personal settings across all repos
+
+See [Configuration](/configuration/settings).
+
+**Scripts** are shell commands Conductor runs at defined points in a workspace's lifecycle: `setup` when a workspace is created, `run` when you click the Run button, and `archive` before a workspace is archived. See [Scripts](/configuration/scripts).
+
+**Files to copy** let you propagate gitignored files — such as `.env` files or local config — from your repository root into each new workspace automatically, without writing a setup script. Conductor checks for a `.worktreeinclude` file at the repo root first, then the `file_include_globs` setting, and finally a default `.env*` pattern.
+
+**`.context` directory** is a gitignored directory inside each workspace that agents and teammates can use to leave notes, summaries, and handoff files for one another. Nothing in `.context` is committed or shared automatically.

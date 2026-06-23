@@ -1,0 +1,55 @@
+---
+title: "Run and Interpret Checks on Agent Work"
+sidebarTitle: "Checks"
+description: "Conductor's Checks panel aggregates CI status, test results, and DiffComment review feedback so you can confirm an agent's work is ready to merge."
+---
+
+The Checks panel in Conductor aggregates everything you need to validate an agent's work before merging. Rather than jumping between the diff viewer, your CI dashboard, and GitHub, you can see CI results, in-app review feedback, and pull request status in one place. When all checks are green and feedback is resolved, you have a clear signal that the workspace is ready to merge.
+
+<Tip>
+  Before opening a pull request, add a validation step that exercises the riskiest part of the change. If the agent modified an API handler, send a real request. If it changed a data transformation, run the pipeline against a representative sample. A targeted manual test catches the issues that automated checks miss.
+</Tip>
+
+## What the Checks panel shows
+
+The Checks panel brings together three categories of information:
+
+- **CI status** from your GitHub Actions workflow or other connected CI provider
+- **DiffComment review feedback** left from inside Conductor's diff viewer
+- **Pull request status** including approvals, requested changes, and merge readiness
+
+## CI status
+
+Conductor pulls CI check results from your repository's CI provider and surfaces them directly in the panel. Each check shows its current state:
+
+- **Green** — the check passed. The associated job ran successfully.
+- **Red** — the check failed. Click the check name to see the full job log and identify what went wrong.
+- **Pending** — the check is still running. Wait for it to complete before making a merge decision.
+
+If a check fails after an agent's change, read the failure output carefully. Some failures are pre-existing and unrelated to the agent's work; others are direct consequences of the change. Distinguish between the two before deciding how to proceed.
+
+## DiffComment feedback
+
+Review comments left with the `DiffComment` tool in the diff viewer appear in the Checks panel as open feedback items. Each comment is linked to the file and line it was left on.
+
+Use DiffComment items to track what an agent still needs to fix before the workspace is ready to merge. When the agent addresses a comment, mark it resolved so the panel stays clean. Once all DiffComment items are resolved and no new issues appear in the diff, this section clears.
+
+DiffComment feedback is private to Conductor by default. It does not appear on GitHub or in any external review tool unless you explicitly request that.
+
+## PR readiness
+
+The Checks panel surfaces the current state of the pull request associated with the workspace branch. Before merging, confirm that:
+
+- All required CI checks pass with no failures or skipped required checks
+- No outstanding DiffComment feedback remains unresolved
+- Required reviewers have approved the PR (if your repository enforces review requirements)
+- No requested changes are blocking the merge
+- The workspace branch has no merge conflicts with the base branch
+
+If any of these conditions is not met, the panel highlights what is blocking the merge so you know exactly what to address.
+
+## Running checks locally
+
+CI catches many issues, but running the project's test suite locally in the workspace gives you faster, more targeted feedback. Use the **Run** button to start the development server, then exercise the changed behavior directly before opening a PR.
+
+For projects where multiple workspaces run concurrently, Conductor assigns each workspace a unique port via `$CONDUCTOR_PORT`, so your local run will not conflict with other active workspaces. Verify the output in the terminal panel and confirm the app behaves as expected before proceeding to merge.

@@ -1,0 +1,52 @@
+---
+title: "Save and Restore Agent State with Checkpoints"
+sidebarTitle: "Checkpoints"
+description: "Checkpoints let you save a Claude Code agent's state mid-session so you can restore it later, branch into different directions, or recover from mistakes."
+---
+
+Checkpoints save a snapshot of an agent session so you can restore it, undo a direction the agent took, or branch the work into two separate approaches from the same starting point. Instead of starting over when an agent goes off track, you roll back to the last good checkpoint and try again.
+
+<Note>
+  Checkpoints are currently available for Claude Code sessions in Conductor.
+</Note>
+
+## What checkpoints save
+
+A checkpoint captures two things at the moment you create it:
+
+- **Conversation state** — the full message history between you and the agent up to that point, including any tool calls and results.
+- **Workspace file state** — the state of every file in the workspace's git worktree at that moment, reflecting all changes the agent has made so far.
+
+When you restore a checkpoint, both the conversation and the files return to exactly that saved state. Changes the agent made after the checkpoint are discarded.
+
+## Creating and restoring a checkpoint
+
+<Steps>
+  <Step title="Open the Checkpoints panel">
+    During an active Claude Code session, open the **Checkpoints** panel in Conductor. The panel is available as long as the workspace exists.
+  </Step>
+
+  <Step title="Create a checkpoint">
+    Click **Save checkpoint** (or the equivalent control in the panel) to capture the current conversation and file state. Give the checkpoint a descriptive name so you can identify it later — for example, "before refactor" or "passing tests, adding auth".
+  </Step>
+
+  <Step title="Continue working">
+    Keep working with the agent. If the session goes in the right direction, you can create additional checkpoints as you make progress. If something goes wrong, move to the next step.
+  </Step>
+
+  <Step title="Restore a checkpoint">
+    Select the checkpoint you want to return to from the Checkpoints panel and click **Restore**. Conductor rolls the workspace files and conversation back to that saved state. The agent session continues from that point, ready for your next message.
+  </Step>
+</Steps>
+
+<Tip>
+  Create a checkpoint before asking an agent to make large structural changes — for example, before reorganizing a module hierarchy, splitting a large file, or running a codemod across the entire repository. If the result isn't what you wanted, you can restore the checkpoint and try a more targeted approach instead of reverting by hand.
+</Tip>
+
+## Why use checkpoints?
+
+**Explore two directions from the same starting point.** Save a checkpoint when the agent has completed a well-defined phase of work. Then ask the agent to take one approach, note the result, restore the checkpoint, and ask it to try a different approach. Compare the two outcomes before deciding which to keep.
+
+**Recover if the agent goes in the wrong direction.** Long sessions involve many steps, and sometimes the agent makes a sequence of changes that collectively move away from what you need. Rather than undoing changes manually or restarting from scratch, restore the checkpoint from before things went wrong and give the agent clearer guidance.
+
+**Save progress before a risky change.** Some operations — deleting files, renaming symbols across a large codebase, modifying shared utilities — are hard to reverse cleanly. Create a checkpoint immediately before the risky step so you have a reliable fallback if the change breaks something unexpected.

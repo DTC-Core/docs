@@ -1,0 +1,61 @@
+---
+title: "Model Context Protocol (MCP) Tools in Conductor"
+sidebarTitle: "MCP"
+description: "Extend Claude Code agents in Conductor with MCP servers, giving agents access to databases, APIs, file systems, and custom tools."
+---
+
+MCP (Model Context Protocol) lets you add tools to Claude Code agents running in Conductor. Instead of limiting an agent to the files inside its workspace, you can connect it to external systems — a database, an internal API, a custom script — and the agent can call those tools the same way it calls built-in capabilities.
+
+<Note>
+  MCP is currently supported for Claude Code sessions in Conductor. Check Conductor's settings UI for the current MCP server configuration interface.
+</Note>
+
+## What is MCP?
+
+MCP is an open protocol for exposing tools that AI agents can call during a session. An MCP server is a process that declares one or more tools — each with a name, description, and input schema — and handles calls to those tools at runtime.
+
+When you connect an MCP server to Conductor, Claude Code discovers its tools at session start and can invoke them as part of its work. The agent decides when to call a tool based on the task; you don't need to prompt it to use a specific tool explicitly.
+
+MCP servers can expose any logic you can write:
+
+- Query a database and return rows
+- Call an internal REST API and return the response
+- Read or write files outside the workspace directory
+- Run a script and return its output
+- Encode custom business rules as callable functions
+
+## Configuring MCP in Conductor
+
+Add and manage MCP servers through Conductor's settings interface. Open **Settings** in the Conductor app and navigate to the MCP section to add a new server. For each server you provide:
+
+- A **name** that identifies the server in the agent's tool list
+- The **command** or **connection details** Conductor uses to start or reach the server
+- Any **environment variables** the server needs at startup
+
+Once saved, the server configuration is available to Claude Code sessions in your workspaces. You do not need to restart Conductor to pick up new MCP servers — changes take effect for new sessions.
+
+## MCP in workspaces
+
+Each workspace session can use the MCP servers you have configured. When Claude Code starts in a workspace, it connects to the configured MCP servers and registers their tools alongside its built-in capabilities. The agent treats MCP tools as first-class options throughout the session.
+
+If an MCP server is unavailable at session start — for example, because a local service is not running — the agent proceeds without that server's tools. Conductor logs the connection attempt so you can diagnose the issue.
+
+## Common MCP use cases
+
+<AccordionGroup>
+  <Accordion title="Database queries and schema inspection">
+    Connect an MCP server that wraps your database client. The agent can query tables, inspect schema definitions, check row counts, or run diagnostic queries without you having to copy-paste results into the conversation. This is particularly useful when the agent needs to understand data shape before writing a migration or query.
+  </Accordion>
+
+  <Accordion title="File system operations outside the workspace">
+    A workspace's git worktree only includes the repository's tracked files. If the agent needs to read configuration files, credentials, or assets that live outside the worktree, an MCP server can expose those paths as tools. The agent calls the tool to fetch the content rather than trying to access files it cannot reach directly.
+  </Accordion>
+
+  <Accordion title="External API access">
+    Expose an internal API as an MCP tool so the agent can fetch live data — feature flags, user records, deployment status, or anything your API serves. This keeps credentials server-side and gives the agent structured access without embedding raw HTTP logic in prompts.
+  </Accordion>
+
+  <Accordion title="Custom business logic">
+    Package validation rules, code generation helpers, internal linting scripts, or any repeatable logic as MCP tools. The agent can invoke them on demand, making it easy to enforce team-specific conventions automatically during a session.
+  </Accordion>
+</AccordionGroup>

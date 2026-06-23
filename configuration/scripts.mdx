@@ -1,0 +1,124 @@
+---
+title: "Setup, Run, and Archive Scripts in Conductor"
+sidebarTitle: "Scripts"
+description: "Configure setup, run, and archive scripts in .conductor/settings.toml to automate workspace preparation, start dev servers, and clean up when done."
+---
+
+Conductor supports three script hooks in `.conductor/settings.toml`: `setup` runs once when a workspace is created, `run` starts when you click the Run button, and `archive` runs before Conductor archives a workspace. Together they let you automate the full workspace lifecycle — from installing dependencies to spinning up a dev server to cleaning up background services.
+
+## setup
+
+The `setup` script runs once, immediately after Conductor creates a new workspace. Use it to install dependencies, generate files, create symlinks, seed local databases, or do any other per-workspace preparation. The script must be **non-interactive** — it cannot prompt for user input.
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+```
+
+**Keeping the root checkout current.** New workspaces always start from the latest remote commit on the configured base branch. However, that fetch does not update the branch checked out in your repository root directory. To keep both in sync, add a fast-forward pull to your setup script:
+
+```toml
+[scripts]
+setup = "git -C \"$CONDUCTOR_ROOT_PATH\" fetch --prune origin && git -C \"$CONDUCTOR_ROOT_PATH\" pull --ff-only || true && npm install"
+```
+
+The `|| true` ensures setup doesn't fail on a branch that can't fast-forward (for example, when you have local commits on `main`).
+
+## run
+
+The `run` script starts when you click the **Run** button in a workspace. It is usually a long-running process — a dev server, a watcher, or a test runner. Conductor streams its output to the Run panel so you can see logs in real time.
+
+```toml
+[scripts]
+run = "npm run dev --port $CONDUCTOR_PORT"
+```
+
+Use `$CONDUCTOR_PORT` whenever the project supports a configurable port. Conductor allocates 10 ports per workspace so multiple workspaces can run simultaneously without colliding.
+
+**`run_mode`** controls whether Conductor allows more than one workspace run script to be active at a time:
+
+| Value | When to use |
+|-------|-------------|
+| `"concurrent"` | Multiple workspaces can run safely at the same time with separate ports and no conflicting shared resources |
+| `"nonconcurrent"` | The project uses a single fixed port, one local database, or another resource that can't be made workspace-specific |
+
+```toml
+[scripts]
+run = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+```
+
+## archive
+
+The `archive` script runs just before Conductor archives a workspace. Use it to stop background services, tear down Docker stacks, or flush caches.
+
+```toml
+[scripts]
+archive = "docker compose down"
+```
+
+If you have nothing to clean up, set it to `"true"` as a no-op placeholder:
+
+```toml
+[scripts]
+archive = "true"
+```
+
+## Script environment
+
+All three script hooks share the same execution environment:
+
+- **Working directory:** Scripts run from the workspace directory (the git worktree), not the repository root. Use `$CONDUCTOR_ROOT_PATH` when you need a file from the root.
+- **Shell:** Conductor uses a **non-interactive `zsh`** shell. Login shell startup files are sourced for environment capture, but each script itself runs non-interactively.
+- **Process termination:** When Conductor stops a running process, it sends `SIGHUP`, waits up to **200ms**, then sends `SIGKILL` if the process is still running. Design your run scripts to shut down promptly on `SIGHUP`.
+- **Local vs. cloud:** Use `CONDUCTOR_IS_LOCAL` to run steps only on your Mac and skip them in cloud workspaces:
+
+```bash
+if [ "$CONDUCTOR_IS_LOCAL" = "1" ]; then
+  open "http://localhost:$CONDUCTOR_PORT"
+fi
+```
+
+<Warning>
+Don't rely on `.bashrc`, `.zshrc`, or other interactive shell startup files to put tools on `PATH` or set environment variables. Conductor scripts run in a non-interactive shell where those files aren't sourced. Put any required tool setup directly in the script, or use a tool like `mise` or `direnv` with non-interactive support.
+</Warning>
+
+## Multi-process run scripts
+
+If your run script needs to start multiple processes — for example a backend API and a frontend watcher — keep all of them in the **same process group** so Conductor can terminate them cleanly as a unit.
+
+Use a tool like [`concurrently`](https://github.com/open-cli-tools/concurrently) instead of backgrounding commands with `&`:
+
+```toml
+[scripts]
+run = "npx concurrently \"npm run api --port $CONDUCTOR_PORT\" \"npm run web --port $((CONDUCTOR_PORT+1))\""
+run_mode = "concurrent"
+```
+
+Backgrounding with `&` puts the child process in a separate process group. When Conductor sends `SIGHUP` to stop the run script, orphaned background processes won't receive the signal and will keep running.
+
+## Complete example
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+run = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+archive = "true"
+```
+
+For a project with a shared local database that can't support multiple simultaneous workspaces:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+run = "npm run dev"
+run_mode = "nonconcurrent"
+archive = "docker compose down"
+```

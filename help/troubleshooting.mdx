@@ -1,0 +1,181 @@
+---
+title: "Troubleshoot Common Conductor Issues"
+sidebarTitle: "Troubleshooting"
+description: "Solutions for common Conductor problems including setup script failures, port conflicts, missing files in workspaces, and shell environment issues."
+---
+
+Most Conductor problems fall into a small number of categories: script failures, missing files, port conflicts, settings that are not taking effect, or shell environment differences between Terminal and Conductor. Work through the relevant section below to identify and fix the issue. If you need the latest reference information, visit [conductor.build/docs](https://conductor.build/docs).
+
+## Setup & Scripts
+
+<Accordion title="Setup script fails on workspace creation">
+  **Symptoms:** Conductor reports an error during workspace setup; the workspace is created but dependencies are not installed or generated files are missing.
+
+  **Check:**
+  - Does the exact command in `scripts.setup` work when you run it manually from the workspace directory?
+  - Is the command non-interactive? Setup scripts must complete without waiting for user input.
+  - Does the command rely on shell startup files like `.zshrc` or `.zprofile`? Conductor runs scripts in a non-interactive shell, so those files are not sourced.
+
+  **Fix:** Put all required toolchain setup — version manager activation, PATH additions, environment initializations — directly in the setup script rather than relying on interactive shell startup files. For example, if you use `nvm`, source it explicitly at the top of the script.
+</Accordion>
+
+<Accordion title="Run script doesn't start or exits immediately">
+  **Symptoms:** Clicking Run in Conductor starts the script but the process stops immediately, or the terminal shows a port-in-use error.
+
+  **Check:**
+  - Is another process (or another workspace) already bound to the same port?
+  - Is `run_mode` set correctly for your project?
+
+  **Fix:** Update the run script to use `$CONDUCTOR_PORT` instead of a hardcoded port number, and set `run_mode = "concurrent"` if multiple workspaces need to run simultaneously:
+
+  ```toml
+  [scripts]
+  run = "pnpm dev --port $CONDUCTOR_PORT"
+  run_mode = "concurrent"
+  ```
+
+  Conductor allocates ten consecutive ports per workspace, so each workspace gets a unique range.
+</Accordion>
+
+<Accordion title="Script fails because it can't find a file from the root directory">
+  **Symptoms:** A setup or run script references a file by relative path and fails because that file does not exist in the workspace directory.
+
+  **Cause:** Workspace scripts run from the workspace directory, not the repository root. Files that live only at the repository root are not automatically visible from the workspace path.
+
+  **Fix:** Use the `$CONDUCTOR_ROOT_PATH` environment variable to build an absolute path to files in the repository root:
+
+  ```bash
+  cp "$CONDUCTOR_ROOT_PATH/scripts/seed.sql" ./seed.sql
+  ```
+</Accordion>
+
+## Files & Environment
+
+<Accordion title=".env file is missing in a new workspace">
+  **Symptoms:** The workspace is created but the `.env` file (or another gitignored config file) is absent, causing the app to fail on startup.
+
+  **Fix:** Add the file pattern to `.worktreeinclude` at the repository root:
+
+  ```
+  .env
+  .env.local
+  ```
+
+  Or set `file_include_globs` in `.conductor/settings.toml`:
+
+  ```toml
+  file_include_globs = ".env*"
+  ```
+
+  Conductor copies matching files from the repository root into each new workspace automatically. The default pattern is `.env*`, so if your file matches that glob and still is not copied, check that the file actually exists in the repository root directory.
+</Accordion>
+
+<Accordion title="Agent can't access a gitignored config file">
+  **Symptoms:** An agent fails because a config file it needs is not present in the workspace.
+
+  **Cause:** Files to copy only copies files that exist in the repository root directory at the time the workspace is created. If the file does not exist there, it cannot be copied.
+
+  **Fix:** Ensure the file exists in the repository root, then verify it matches the glob pattern in `.worktreeinclude` or `file_include_globs`. If the file must be generated rather than copied, move that step into `scripts.setup`.
+</Accordion>
+
+<Accordion title="Environment variable is not available to the agent">
+  **Symptoms:** An agent reports that a required environment variable is missing or undefined, even though you set it elsewhere.
+
+  **Check:** Is the variable defined in `[environment_variables]` in `.conductor/settings.toml`? Environment variables set in managed settings (`~/.conductor/settings.managed.toml`) override all other sources, including repository and user settings.
+
+  **Fix:** Add the variable to the appropriate settings file:
+
+  ```toml
+  [environment_variables]
+  MY_API_BASE_URL = "https://api.example.com"
+  ```
+
+  If managed settings are in use, the variable must be set there for it to take effect.
+</Accordion>
+
+## Multiple Workspaces
+
+<Accordion title="Port conflict when running two workspaces at the same time">
+  **Symptoms:** Starting a second workspace causes one or both run scripts to fail with an address-already-in-use error.
+
+  **Fix:** Update your run script to use `$CONDUCTOR_PORT` instead of a hardcoded port:
+
+  ```bash
+  pnpm dev --port $CONDUCTOR_PORT
+  ```
+
+  Then set `run_mode = "concurrent"` in `.conductor/settings.toml`. Conductor assigns each workspace a unique port range, so concurrent workspaces will never share a port.
+</Accordion>
+
+<Accordion title="Two workspaces conflict on a shared database or Docker stack">
+  **Symptoms:** Running two workspaces simultaneously causes database errors, migration conflicts, or unexpected state corruption.
+
+  **Fix — option 1:** Set `run_mode = "nonconcurrent"` so Conductor only allows one workspace to run at a time:
+
+  ```toml
+  [scripts]
+  run_mode = "nonconcurrent"
+  ```
+
+  **Fix — option 2:** If your project must run from the repository root (for example, it uses a single heavy Docker stack), enable Spotlight testing. Spotlight testing lets agents work in their workspace directories while the run script executes from the repository root, sharing one running instance of the stack across workspaces.
+</Accordion>
+
+## Settings
+
+<Accordion title="A settings change isn't taking effect">
+  **Symptoms:** You updated `.conductor/settings.toml` but Conductor still behaves as if the old setting is active.
+
+  **Check:** Managed settings in `~/.conductor/settings.managed.toml` override all repository and user settings. If your organization uses managed settings, a value set there will always win. Check the file and confirm whether the setting is controlled at that level.
+
+  **Settings precedence order** (highest to lowest):
+  1. Managed settings (`~/.conductor/settings.managed.toml`)
+  2. Repository local settings (`<repo>/.conductor/settings.local.toml`)
+  3. Repository shared settings (`<repo>/.conductor/settings.toml`)
+  4. User shared settings (`~/.conductor/settings.toml`)
+  5. Built-in defaults
+</Accordion>
+
+<Accordion title="Legacy conductor.json is being used instead of settings.toml">
+  **Symptoms:** Changes you make to `.conductor/settings.toml` appear to be ignored; behavior still matches what is in `conductor.json`.
+
+  **Cause:** Within one precedence layer, Conductor reads legacy `.json` settings first and `.toml` settings second — `.toml` wins when both exist. However, if `.conductor/settings.toml` does not yet exist and only `conductor.json` is present, Conductor reads from `conductor.json`.
+
+  **Fix:** Create `.conductor/settings.toml` (even if it just contains the schema reference). Once it exists, Conductor ignores `conductor.json` for repository-level settings and reads only from the `.toml` file. Migrate your settings from `conductor.json` into the new file:
+
+  ```toml
+  "$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+  [scripts]
+  setup = "pnpm install"
+  run = "pnpm dev --port $CONDUCTOR_PORT"
+  run_mode = "concurrent"
+  ```
+</Accordion>
+
+## Agent & Shell
+
+<Accordion title="Agent doesn't have the right PATH or tools available">
+  **Symptoms:** An agent tries to run a command (`node`, `python`, `cargo`, a version-managed binary) and fails with a "command not found" error.
+
+  **Cause:** Conductor uses a non-interactive `zsh` shell for scripts and agent commands. It captures the login shell environment, but it does not source interactive startup files like `.zshrc`. Any PATH additions or version manager initializations in those files are not available.
+
+  **Fix:** Add explicit environment setup to your `scripts.setup` or `scripts.run` file. For example, to activate a Node version manager:
+
+  ```bash
+  export NVM_DIR="$HOME/.nvm"
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  pnpm install
+  ```
+</Accordion>
+
+<Accordion title="Shell command works in Terminal but fails in Conductor">
+  **Symptoms:** A command runs fine when you type it in Terminal but fails when Conductor runs it in a script or agent session.
+
+  **Cause:** This is the same root cause as the PATH issue above. Terminal runs an interactive shell and sources your startup files; Conductor does not. Commands that depend on aliases, functions, or PATH entries set in `.zshrc` will behave differently.
+
+  **Fix:** Identify what the command needs from your shell environment and add it explicitly to the relevant Conductor script. Do not rely on `.zshrc` or `.bash_profile` for anything required by setup, run, or archive scripts.
+</Accordion>
+
+<Note>
+  For the latest reference documentation on all Conductor settings, scripts, and concepts, visit [conductor.build/docs](https://conductor.build/docs).
+</Note>

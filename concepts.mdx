@@ -1,0 +1,116 @@
+---
+title: "Core Concepts: Workspaces, Branches, and Agents"
+sidebarTitle: "Concepts"
+description: "Understand how Conductor organizes your work using repositories, git worktree workspaces, branches, and AI agents running in parallel."
+---
+
+Conductor is built around a simple mental model: one repository, many independent workspaces, each with its own branch and its own agent. Understanding how these pieces fit together makes it easy to set up new projects, keep agents out of each other's way, and review finished work with confidence.
+
+## Repositories
+
+A repository is the root of your work in Conductor. When you add a repository, Conductor tracks the root directory of your local git checkout and all the workspaces you create from it.
+
+The repository must have a remote configured. Conductor fetches from `origin` when creating new workspaces, so it needs network access to your remote (GitHub, GitLab, or any other git host) to ensure workspaces start from the latest commits.
+
+Your root checkout is treated as read-only by Conductor — it is never modified when you create, run, or archive workspaces.
+
+## Workspaces
+
+A workspace is an independent [git worktree](https://git-scm.com/docs/git-worktree) on its own branch. Each workspace lives as a separate directory alongside your repository root on disk, and it contains a complete, usable checkout of your code on that branch.
+
+When you create a workspace, Conductor:
+
+1. Fetches the latest commits from `origin`.
+2. Creates a new branch starting from your configured base branch (typically `origin/main`).
+3. Checks out that branch into a new worktree directory.
+4. Runs your `setup` script so the workspace is immediately ready to use.
+
+Because every workspace is an isolated worktree, agents working in different workspaces never touch each other's files. You can run ten agents in ten workspaces and each one sees only its own branch.
+
+<Note>
+  Workspaces live on disk as siblings of your repository root. Conductor manages their locations for you — you do not need to create or move directories manually.
+</Note>
+
+## Branches
+
+Every workspace gets its own git branch. Conductor creates the branch automatically when you create the workspace, branching from the latest remote commit on your base branch.
+
+Because Conductor fetches from `origin` before creating the branch, your workspace starts from the freshest available state — even if your local main branch is behind. This fetch only creates the workspace branch; it does not move the branch checked out in your root directory.
+
+When you are done with a workspace, you can open a pull request from its branch, review the diff inside Conductor, and merge. Conductor can optionally delete the workspace branch and archive the worktree after a merge.
+
+## Agents
+
+Claude Code and Codex run locally on your Mac with your own user permissions. When you start an agent in a workspace, it reads and writes files, runs shell commands, and makes API calls entirely within that workspace directory.
+
+<Info>
+  Conductor supports Claude Code and Codex. Both run locally on macOS. Conductor does not run on Windows or Linux.
+</Info>
+
+You can run multiple agent sessions at the same time, each in its own workspace. Agents do not share file state, environment, or process space. One agent's changes cannot affect another's workspace.
+
+## Settings files
+
+Conductor reads settings from up to four files. Higher-precedence settings override lower ones.
+
+| File | Scope | Committed to git |
+|---|---|---|
+| `~/.conductor/settings.managed.toml` | Org-wide, all repos | No — lives in your home directory |
+| `<repo>/.conductor/settings.local.toml` | Your machine, one repo | No — add to `.gitignore` |
+| `<repo>/.conductor/settings.toml` | Everyone, one repo | Yes — commit this file |
+| `~/.conductor/settings.toml` | Your machine, all repos | No — lives in your home directory |
+
+**Managed settings** (`~/.conductor/settings.managed.toml`) are controlled by your organization. They override everything else and disable the corresponding controls in Conductor's Settings UI.
+
+**Repository local settings** (`<repo>/.conductor/settings.local.toml`) are your personal overrides for a single repository — API keys, local paths, or anything you do not want to commit. Add this file to `.gitignore`.
+
+**Repository shared settings** (`<repo>/.conductor/settings.toml`) are the team's shared configuration for a repository. Commit this file so everyone on the team gets the same setup and run behavior. Use the schema URL to get editor validation:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+```
+
+**User settings** (`~/.conductor/settings.toml`) apply your personal preferences across every repository you open in Conductor.
+
+<Note>
+  If your repository has a legacy `conductor.json` file, Conductor still reads it. However, new configuration should go in `.conductor/settings.toml`. Once that file exists, `conductor.json` is ignored for repository-level settings.
+</Note>
+
+## Scripts
+
+Scripts are shell commands Conductor runs at defined points in a workspace's lifecycle. Define them in your repository shared settings:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+run = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+```
+
+- **`setup`** runs once when Conductor creates the workspace. Use it to install dependencies, generate required files, or initialize per-workspace resources.
+- **`run`** runs when you click the **Run** button in a workspace. Use it for your development server, test watcher, or any long-running process.
+- **`archive`** runs before Conductor archives a workspace. Use it to clean up workspace-specific resources.
+- **`run_mode`** controls whether multiple workspaces can run at the same time. Set to `concurrent` when each workspace uses its own port; set to `nonconcurrent` when your project depends on a single fixed port, database, or other shared local resource.
+
+Scripts run from the workspace directory in a non-interactive `zsh` shell. Conductor makes several environment variables available to your scripts:
+
+| Variable | Value |
+|---|---|
+| `CONDUCTOR_PORT` | First port in a block of 10 ports assigned to this workspace |
+| `CONDUCTOR_WORKSPACE_PATH` | Absolute path to the workspace directory |
+| `CONDUCTOR_ROOT_PATH` | Absolute path to the repository root directory |
+| `CONDUCTOR_WORKSPACE_NAME` | Name of the workspace |
+| `CONDUCTOR_DEFAULT_BRANCH` | Name of the default branch (usually `main`) |
+| `CONDUCTOR_IS_LOCAL` | `1` when running on your Mac, `0` in a cloud workspace |
+
+## `.context` directory
+
+Each Conductor workspace contains a `.context` directory at its root. This directory is gitignored, so nothing inside it is ever committed or pushed.
+
+Use `.context` as a shared scratchpad for agent handoff notes, task summaries, research, or any context you want to pass between agents working on related tasks. An agent can write a summary of what it did to `.context/handoff.md`, and the next agent you start in the same workspace — or a teammate — can read it immediately.
+
+<Info>
+  The `.context` directory exists in every workspace by default. You do not need to create it or add it to `.gitignore` yourself — Conductor handles both.
+</Info>

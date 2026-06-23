@@ -1,0 +1,79 @@
+---
+title: "Using Claude Code in Conductor Workspaces"
+sidebarTitle: "Claude Code"
+description: "Run Anthropic's Claude Code agent inside Conductor workspaces with support for plan mode, checkpoints, MCP tools, and custom instruction files."
+---
+
+Claude Code is Anthropic's coding agent. Conductor runs it locally inside isolated git worktree workspaces on your Mac, so your code and conversation stay on your machine. You can run multiple Claude Code sessions in parallel across different workspaces, each on its own branch.
+
+## Getting Claude Code
+
+Conductor launches Claude Code using the executable installed on your Mac. You must have Claude Code installed before Conductor can start a session with it. Conductor looks for the executable at its standard installation path automatically.
+
+If you have installed Claude Code in a non-standard location, override the path in your settings:
+
+```toml
+claude_code_executable_path = "/path/to/your/claude"
+```
+
+Place this in your repository settings file (`<repo>/.conductor/settings.toml`) to apply it to everyone on the team, or in your personal settings file (`<repo>/.conductor/settings.local.toml`) to apply it only on your machine.
+
+## Choosing a provider
+
+By default, Claude Code connects directly to Anthropic's API using the credentials on your machine. If your team routes requests through a custom provider — such as Amazon Bedrock or Google Vertex AI — set the `claude_provider` key in your repository settings:
+
+```toml
+claude_provider = "bedrock"
+bedrock_region = "us-east-1"
+```
+
+For Vertex AI, specify your project ID instead:
+
+```toml
+claude_provider = "vertex"
+vertex_project_id = "your-gcp-project-id"
+```
+
+You can also pass provider-specific credentials through the `[environment_variables]` block in your settings file if your provider requires additional configuration.
+
+## Plan mode
+
+Plan mode instructs Claude Code to write a structured plan before it makes any changes. The agent describes the steps it intends to take, and you review the plan before it executes.
+
+Enable plan mode from the session controls in Conductor before starting or during an active session. Plan mode is especially useful for:
+
+- Large refactors that touch many files
+- Risky or destructive operations such as schema changes or deletions
+- Tasks where you want to verify the agent's interpretation of your prompt before it writes code
+
+When plan mode is off, Claude Code uses **fast mode** and begins executing immediately.
+
+## Checkpoints
+
+Claude Code supports checkpoints, which save a snapshot of the agent's conversation and workspace file state at a specific point in time. You can restore a checkpoint to undo a direction, recover from a mistake, or branch the work into two different approaches.
+
+<Note>
+  Checkpoints are available for Claude Code sessions. See the [Checkpoints](/agents/checkpoints) page for full details on creating and restoring checkpoints.
+</Note>
+
+## MCP tools
+
+Claude Code supports the Model Context Protocol (MCP), which lets you extend the agent's capabilities with additional tools. MCP servers can give Claude Code access to external APIs, databases, file systems outside the workspace, or any custom logic you expose as a tool.
+
+Configure MCP servers through Conductor's settings interface. Once configured, the tools are available to Claude Code in every workspace session.
+
+<Note>
+  See the [MCP](/agents/mcp) page for details on configuring and using MCP servers with Claude Code.
+</Note>
+
+## Instruction files
+
+You can provide a per-repository instruction file that Claude Code reads at the start of every session. Use this file to encode project-specific context: coding conventions, naming rules, testing requirements, architectural constraints, or anything else the agent should keep in mind while working in the codebase.
+
+Instruction files reduce the need to repeat the same context in every prompt and help the agent produce output that fits your project's standards from the first response.
+
+Place the instruction file in your repository and reference it in your repository settings, or follow the path convention that Claude Code recognizes for automatic loading.
+
+<Note>
+  Claude Code runs with your local user permissions. It can read and write any file your account can access inside the workspace. Always review the agent's changes in the diff viewer before merging, particularly after long or complex sessions.
+</Note>

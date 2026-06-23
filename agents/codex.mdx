@@ -1,0 +1,56 @@
+---
+title: "Using OpenAI Codex in Conductor Workspaces"
+sidebarTitle: "Codex"
+description: "Run OpenAI Codex inside Conductor workspaces with Codex personality controls, provider configuration, and parallel workspace support."
+---
+
+Codex is OpenAI's coding agent. Conductor runs it locally on your Mac inside isolated git worktree workspaces, giving you the same parallel workspace model available for Claude Code. Each Codex session runs on its own branch and workspace directory, so multiple sessions never interfere with each other.
+
+<Note>
+  Conductor is a macOS app. Codex support in Conductor is available on macOS only.
+</Note>
+
+## Getting Codex
+
+Conductor launches Codex using the executable installed on your Mac. You must have Codex installed before starting a session. Conductor looks for the Codex executable at its standard installation path automatically.
+
+If you have installed Codex in a non-standard location, override the path in your settings:
+
+```toml
+codex_executable_path = "/path/to/your/codex"
+```
+
+Place this in your repository settings (`<repo>/.conductor/settings.toml`) for a team-wide override, or in your personal settings file (`<repo>/.conductor/settings.local.toml`) to apply it only on your machine.
+
+## Provider configuration
+
+By default, Codex connects to OpenAI using the credentials on your Mac. To specify a different provider, set `codex_provider` in your repository settings:
+
+```toml
+codex_provider = "openai"
+```
+
+If your team routes OpenAI requests through a proxy or custom base URL, pass the URL as an environment variable in your settings:
+
+```toml
+[environment_variables]
+OPENAI_BASE_URL = "https://your-proxy.example.com"
+```
+
+Environment variables in the `[environment_variables]` block are passed to the Codex process for every session in that repository.
+
+## Codex personality
+
+Conductor exposes personality controls for Codex that let you shape how the agent communicates and approaches tasks. Personality settings influence:
+
+- **Tone** — whether the agent's responses are terse and direct or more descriptive and explanatory.
+- **Verbosity** — how much detail Codex includes when describing the steps it takes or the changes it makes.
+- **Approach** — how the agent frames its problem-solving strategy, such as whether it prefers incremental changes or tackles the full solution in one pass.
+
+Adjust personality settings in Conductor's session controls to match your workflow and the nature of the task you're working on.
+
+## Running Codex in parallel
+
+Codex uses the same workspace isolation model as Claude Code. Each workspace is a separate git worktree on its own branch, so you can run multiple Codex sessions at the same time across different workspaces without them conflicting. You can also mix Codex and Claude Code sessions in parallel across workspaces in the same repository.
+
+Use the workspace panel in Conductor to create additional workspaces and start Codex in each one independently.

@@ -1,0 +1,81 @@
+---
+title: "Copy Gitignored Files into Every New Workspace"
+sidebarTitle: "Files to Copy"
+description: "Use .worktreeinclude or file_include_globs to automatically copy .env files, local config, and other gitignored assets into each new Conductor workspace."
+---
+
+Most projects have gitignored files that are required for local development — `.env` files with API keys, local configuration overrides, TLS certificates, or tool state. Because these files aren't tracked in git, they don't exist in a freshly created worktree. Conductor's **Files to copy** feature solves this by automatically copying those files into every new workspace at creation time.
+
+## How it works
+
+When Conductor creates a new workspace, it looks for a list of file patterns to copy from the repository root into the workspace directory. It resolves that list in the following order, using the first one it finds:
+
+1. **`.worktreeinclude`** at the repository root (highest priority)
+2. **`file_include_globs`** in `.conductor/settings.toml`
+3. **Default `.env*` pattern** — if neither of the above is configured, Conductor copies any file matching `.env*` automatically (lowest priority)
+
+Files are copied before the setup script runs, so your setup script can rely on them being present.
+
+<Note>
+  Files to copy runs before `scripts.setup`. If your setup script reads from `.env` or another copied file, it will be there waiting.
+</Note>
+
+## Using `.worktreeinclude`
+
+Create a `.worktreeinclude` file at the root of your repository — the same directory where `.git` lives. Add one glob pattern per line:
+
+```
+.env
+.env.local
+config/local.json
+```
+
+Any file in the repository root matching one of these patterns will be copied into each new workspace directory when the workspace is created. Conductor uses `.worktreeinclude` over all other configuration when it's present.
+
+Because `.worktreeinclude` lives at the repo root and can be committed, it's a good way to share the copy list with your team without putting it in the Conductor settings file.
+
+## Using `file_include_globs`
+
+If you prefer to keep everything in one place, set `file_include_globs` in `.conductor/settings.toml`. The value is a newline-delimited string of glob patterns:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+file_include_globs = ".env*\nconfig/*.local.json\n"
+```
+
+This is equivalent to a `.worktreeinclude` file containing:
+
+```
+.env*
+config/*.local.json
+```
+
+`file_include_globs` is used when no `.worktreeinclude` file exists at the repository root. If both are present, `.worktreeinclude` wins.
+
+<Tip>
+  Use `.conductor/settings.local.toml` for patterns that only make sense on your machine — for example, if your local certificate paths differ from your teammates'. Add `.conductor/settings.local.toml` to your `.gitignore` so it stays off the remote:
+
+  ```bash
+  echo ".conductor/settings.local.toml" >> .gitignore
+  ```
+</Tip>
+
+## When to use a setup script instead
+
+Files to copy is designed exclusively for **static files that already exist** at the repository root. It copies files as-is — it doesn't run commands, generate content, or install anything.
+
+Reach for a setup script (`scripts.setup`) when you need to:
+
+- **Install dependencies** — `npm install`, `pip install -r requirements.txt`, etc.
+- **Generate files** — build steps, code generation, configuration templating
+- **Install symlinks** — linking shared config or tools into the workspace
+- **Initialize per-workspace resources** — creating a local database, seeding data, running migrations
+- **Run any command** — anything that requires executing a program rather than just copying a file
+
+```toml
+[scripts]
+setup = "npm install && npm run db:migrate"
+```
+
+Files to copy and setup scripts work well together: use Files to copy to get your `.env` and static config into place first, then use the setup script to run the commands that need those files.

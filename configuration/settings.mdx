@@ -1,0 +1,90 @@
+---
+title: "Conductor Settings Files: User, Repo, and Managed"
+sidebarTitle: "Settings"
+description: "Conductor uses a layered settings system with four files at different scopes. Learn which file to use and how settings precedence works."
+---
+
+Conductor uses a layered settings system so that the right people control the right settings. Organization-level policy, personal preferences, and team-wide repository configuration each live in a different file. Pick the file that matches who the setting should apply to — Conductor merges them all at runtime with a defined precedence order.
+
+## The four settings files
+
+| File | Scope | Committed? |
+|------|-------|------------|
+| `<repo>/.conductor/settings.toml` | Everyone working in this repo | Yes — commit it |
+| `<repo>/.conductor/settings.local.toml` | You, on this repo only | No — add to `.gitignore` |
+| `~/.conductor/settings.toml` | You, across all repos | N/A |
+| `~/.conductor/settings.managed.toml` | Org-controlled, all team members | N/A |
+
+## Precedence order
+
+When the same setting appears in more than one file, Conductor uses this order (highest to lowest):
+
+1. **Managed settings** — `~/.conductor/settings.managed.toml`
+2. **Repository local settings** — `<repo>/.conductor/settings.local.toml`
+3. **Repository shared settings** — `<repo>/.conductor/settings.toml`
+4. **User settings** — `~/.conductor/settings.toml`
+5. **Built-in defaults**
+
+<Note>
+Within a single layer, Conductor reads the legacy `.json` file first and the `.toml` file second. TOML wins when both exist. New settings are always written as TOML.
+</Note>
+
+## Schema URLs
+
+All four files have JSON schemas you can reference for autocomplete and validation in editors like VS Code or Zed. Add the `$schema` key as the first line of the file:
+
+| File | Schema URL |
+|------|-----------|
+| User (`~/.conductor/settings.toml`) | `https://conductor.build/schemas/settings.schema.json` |
+| Repository (`.conductor/settings.toml`) | `https://conductor.build/schemas/settings.repo.schema.json` |
+| Managed (`~/.conductor/settings.managed.toml`) | `https://conductor.build/schemas/settings.toml.json` |
+
+## Decision guide
+
+Not sure which file to use? Walk through these questions in order:
+
+<Steps>
+  <Step title="Should this setting apply to everyone on the repo?">
+    Use `<repo>/.conductor/settings.toml` and commit it. This is the right home for setup scripts, run commands, port configuration, and other settings the whole team needs.
+  </Step>
+  <Step title="Should it apply only to you on this repo?">
+    Use `<repo>/.conductor/settings.local.toml`. Add this path to the repo's `.gitignore` so your personal overrides don't affect teammates. Good for local service URLs, personal API keys, or adjusted port numbers.
+  </Step>
+  <Step title="Should it apply to you across all repos?">
+    Use `~/.conductor/settings.toml`. This is your personal user-wide configuration — model preferences, tool approval defaults, and workspace location settings belong here.
+  </Step>
+  <Step title="Should the organization enforce it?">
+    Use `~/.conductor/settings.managed.toml`. Deploy this file through your organization's MDM or dotfiles tooling. Managed settings override everything else and disable the corresponding controls in Conductor's Settings UI. See [Managed Settings](/configuration/managed-settings) for details.
+  </Step>
+</Steps>
+
+## Minimal repository settings.toml
+
+Here is the smallest useful `settings.toml` for a repository. Drop this in `<repo>/.conductor/settings.toml` and commit it:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+run = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+```
+
+The `$schema` line enables editor autocomplete for all available keys.
+
+## Legacy conductor.json
+
+`conductor.json` at the repository root is the legacy way to store repository configuration. It still works, but new projects should use `<repo>/.conductor/settings.toml` instead.
+
+**Migration path:** Copy the relevant fields from `conductor.json` into `.conductor/settings.toml` using the renamed keys:
+
+| `conductor.json` field | `settings.toml` equivalent |
+|------------------------|---------------------------|
+| `scripts.setup` | `scripts.setup` |
+| `scripts.run` | `scripts.run` |
+| `scripts.archive` | `scripts.archive` |
+| `runScriptMode` | `scripts.run_mode` |
+| `enterpriseDataPrivacy` | `enterprise_data_privacy` |
+
+Once `<repo>/.conductor/settings.toml` exists, Conductor ignores the repo-level `conductor.json` entirely — TOML takes full precedence.

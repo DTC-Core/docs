@@ -1,0 +1,104 @@
+{
+  "projectType": "saas",
+  "projectName": "Conductor",
+  "projectDescription": "A macOS app for running multiple AI coding agents (Claude Code and Codex) in parallel inside isolated git worktree workspaces.",
+  "theme": "almond",
+  "primaryColor": "#949495",
+  "lightColor": "#39312b",
+  "darkColor": "#d7d2cf",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "concepts"
+            ]
+          },
+          {
+            "group": "Workspaces",
+            "pages": [
+              "workspaces/overview",
+              "workspaces/creating",
+              "workspaces/parallel-agents",
+              "workspaces/files-to-copy"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings",
+              "configuration/scripts",
+              "configuration/environment-variables",
+              "configuration/managed-settings"
+            ]
+          },
+          {
+            "group": "Agents",
+            "pages": [
+              "agents/overview",
+              "agents/claude-code",
+              "agents/codex",
+              "agents/mcp",
+              "agents/checkpoints"
+            ]
+          },
+          {
+            "group": "Review & Merge",
+            "pages": [
+              "review/diff-viewer",
+              "review/checks",
+              "review/merge"
+            ]
+          },
+          {
+            "group": "Help",
+            "pages": [
+              "help/faq",
+              "help/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Run multiple AI coding agents in parallel",
+    "Isolated git worktree workspaces per agent",
+    "Supports Claude Code and Codex agent types",
+    "Configurable setup, run, and archive scripts via settings.toml",
+    "Files-to-copy for syncing gitignored assets into each workspace",
+    "Per-workspace port allocation via CONDUCTOR_PORT",
+    "Plan mode and fast mode for agent control",
+    "Checkpoints for saving and restoring agent state",
+    "MCP (Model Context Protocol) support",
+    "Built-in diff viewer, checks panel, and PR workflow",
+    "Enterprise data privacy controls",
+    "Managed settings for organization-wide configuration"
+  ],
+  "publicApiSurface": [
+    ".conductor/settings.toml (repository shared settings)",
+    ".conductor/settings.local.toml (personal repository settings)",
+    "~/.conductor/settings.toml (user-wide settings)",
+    "~/.conductor/settings.managed.toml (managed/org settings)",
+    "scripts.setup",
+    "scripts.run",
+    "scripts.archive",
+    "scripts.run_mode (concurrent | nonconcurrent)",
+    "CONDUCTOR_PORT environment variable",
+    "CONDUCTOR_WORKSPACE_NAME environment variable",
+    "CONDUCTOR_WORKSPACE_PATH environment variable",
+    "CONDUCTOR_ROOT_PATH environment variable",
+    "CONDUCTOR_DEFAULT_BRANCH environment variable",
+    "CONDUCTOR_IS_LOCAL environment variable",
+    ".worktreeinclude (files to copy pattern file)",
+    "file_include_globs setting",
+    "enterprise_data_privacy setting",
+    "environment_variables setting",
+    "prompts.general / prompts.code_review / prompts.create_pr settings"
+  ]
+}
