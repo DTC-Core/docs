@@ -1,7 +1,7 @@
 ---
-title: "Troubleshoot Common Conductor Issues"
+title: "Troubleshoot Common Conductor Setup and Script Issues"
 sidebarTitle: "Troubleshooting"
-description: "Solutions for common Conductor problems including setup script failures, port conflicts, missing files in workspaces, and shell environment issues."
+description: "Fix common Conductor problems: setup script failures, port conflicts, missing workspace files, shell PATH issues, and settings not taking effect."
 ---
 
 Most Conductor problems fall into a small number of categories: script failures, missing files, port conflicts, settings that are not taking effect, or shell environment differences between Terminal and Conductor. Work through the relevant section below to identify and fix the issue. If you need the latest reference information, visit [conductor.build/docs](https://conductor.build/docs).
@@ -56,7 +56,7 @@ Most Conductor problems fall into a small number of categories: script failures,
 
   **Fix:** Add the file pattern to `.worktreeinclude` at the repository root:
 
-  ```
+  ```text
   .env
   .env.local
   ```

@@ -1,5 +1,5 @@
 ---
-title: "Using Claude Code in Conductor Workspaces"
+title: "Claude Code Agent: Providers, Modes, and MCP Tools"
 sidebarTitle: "Claude Code"
 description: "Run Anthropic's Claude Code agent inside Conductor workspaces with support for plan mode, checkpoints, MCP tools, and custom instruction files."
 ---
@@ -13,6 +13,8 @@ Conductor launches Claude Code using the executable installed on your Mac. You m
 If you have installed Claude Code in a non-standard location, override the path in your settings:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 claude_code_executable_path = "/path/to/your/claude"
 ```
 
@@ -20,16 +22,22 @@ Place this in your repository settings file (`<repo>/.conductor/settings.toml`) 
 
 ## Choosing a provider
 
-By default, Claude Code connects directly to Anthropic's API using the credentials on your machine. If your team routes requests through a custom provider — such as Amazon Bedrock or Google Vertex AI — set the `claude_provider` key in your repository settings:
+By default, Claude Code connects directly to Anthropic's API using the credentials on your machine. If your team routes requests through a custom provider — such as Amazon Bedrock or Google Vertex AI — set the `claude_provider` key in your repository settings.
+
+For Amazon Bedrock, set the provider and your AWS region:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 claude_provider = "bedrock"
 bedrock_region = "us-east-1"
 ```
 
-For Vertex AI, specify your project ID instead:
+For Google Vertex AI, set the provider and your GCP project ID:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 claude_provider = "vertex"
 vertex_project_id = "your-gcp-project-id"
 ```
@@ -48,12 +56,16 @@ Enable plan mode from the session controls in Conductor before starting or durin
 
 When plan mode is off, Claude Code uses **fast mode** and begins executing immediately.
 
+## Model reasoning controls
+
+Conductor exposes reasoning depth controls for Claude Code that let you tune how much effort the model spends reasoning through a problem before responding. Higher reasoning settings produce more deliberate, thorough outputs at the cost of longer response times. Adjust the reasoning depth per session to match the complexity of the task — use higher settings for subtle bugs or architectural decisions, and lower settings for straightforward edits.
+
 ## Checkpoints
 
 Claude Code supports checkpoints, which save a snapshot of the agent's conversation and workspace file state at a specific point in time. You can restore a checkpoint to undo a direction, recover from a mistake, or branch the work into two different approaches.
 
 <Note>
-  Checkpoints are available for Claude Code sessions. See the [Checkpoints](/agents/checkpoints) page for full details on creating and restoring checkpoints.
+  See the [Checkpoints](/agents/checkpoints) page for full details on creating and restoring checkpoints.
 </Note>
 
 ## MCP tools
@@ -70,9 +82,13 @@ Configure MCP servers through Conductor's settings interface. Once configured, t
 
 You can provide a per-repository instruction file that Claude Code reads at the start of every session. Use this file to encode project-specific context: coding conventions, naming rules, testing requirements, architectural constraints, or anything else the agent should keep in mind while working in the codebase.
 
-Instruction files reduce the need to repeat the same context in every prompt and help the agent produce output that fits your project's standards from the first response.
+Instruction files reduce the need to repeat the same context in every prompt and help the agent produce output that fits your project's standards from the first response. Place the instruction file in your repository following the path convention that Claude Code recognizes for automatic loading.
 
-Place the instruction file in your repository and reference it in your repository settings, or follow the path convention that Claude Code recognizes for automatic loading.
+## Todos and slash commands
+
+During a session, Claude Code maintains a **todo list** — a running task list it updates as it works through a multi-step problem. You can inspect the current todos to understand what the agent intends to do next and confirm it is still on track.
+
+Claude Code also supports **slash commands** during a session. Slash commands give you in-conversation shortcuts for actions like resuming context after an interruption, clearing the conversation history, or triggering specific agent behaviors without writing a full prompt.
 
 <Note>
   Claude Code runs with your local user permissions. It can read and write any file your account can access inside the workspace. Always review the agent's changes in the diff viewer before merging, particularly after long or complex sessions.

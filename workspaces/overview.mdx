@@ -1,7 +1,7 @@
 ---
-title: "Workspaces: Isolated Environments for Every Agent"
+title: "Conductor Workspaces: Isolated Environments for AI Agents"
 sidebarTitle: "Overview"
-description: "Each Conductor workspace is an independent git worktree on its own branch, giving every AI agent a clean, isolated place to work."
+description: "Each Conductor workspace is a git worktree on its own branch, giving every AI agent a fully isolated environment to read, write, and run code."
 ---
 
 Every AI agent in Conductor works inside its own **workspace** — a fully isolated copy of your repository where it can read files, write code, and run scripts without touching anything else. Workspaces are the foundation of how Conductor keeps parallel agents from stepping on each other's work.
@@ -59,3 +59,22 @@ The repository root is the main git directory on disk — the checkout where you
 Workspaces are separate worktrees created alongside the root. They share the same git object store (so they're space-efficient), but each has its own working directory and branch. Scripts and agents always run from the workspace directory, not from the root.
 
 You can reference the root from within a workspace script using the `CONDUCTOR_ROOT_PATH` environment variable whenever you need to access a file that lives only at the repository root.
+
+## Repository settings
+
+You configure workspace behavior — setup scripts, run scripts, branch naming, git options, and file copying — in `.conductor/settings.toml` at the root of your repository. Commit this file to share the configuration with everyone on your team.
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "npm install"
+run   = "npm run dev --port $CONDUCTOR_PORT"
+run_mode = "concurrent"
+```
+
+Personal overrides that should not be committed go in `.conductor/settings.local.toml`. User-wide defaults live in `~/.conductor/settings.toml`.
+
+<Tip>
+  See [Creating workspaces](./creating) for setup and archive script details, [Parallel agents](./parallel-agents) for run mode and port configuration, and [Files to copy](./files-to-copy) for copying gitignored files into each workspace.
+</Tip>

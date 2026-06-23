@@ -1,5 +1,5 @@
 ---
-title: "Conductor: AI Coding Agents for Your Mac"
+title: "Introduction to Conductor: AI Coding Agents for macOS"
 sidebarTitle: "Introduction"
 description: "Learn what Conductor is, how it works, and why running agents in isolated git worktree workspaces accelerates your development workflow."
 ---
@@ -25,10 +25,10 @@ Agents run locally on your Mac with your own user permissions. There are no shar
 Conductor currently supports two agent types:
 
 <CardGroup cols={2}>
-  <Card title="Claude Code" icon="robot">
+  <Card title="Claude Code" icon="robot" href="/agents/claude-code">
     Anthropic's agentic coding tool, running locally via the Claude Code CLI. Configure your provider and model in Conductor's Settings.
   </Card>
-  <Card title="Codex" icon="microchip">
+  <Card title="Codex" icon="microchip" href="/agents/codex">
     OpenAI's CLI-based coding agent. Conductor supports configurable Codex personality and model settings per workspace.
   </Card>
 </CardGroup>
@@ -54,6 +54,8 @@ See [Configuration](/configuration/settings).
 
 **Scripts** are shell commands Conductor runs at defined points in a workspace's lifecycle: `setup` when a workspace is created, `run` when you click the Run button, and `archive` before a workspace is archived. See [Scripts](/configuration/scripts).
 
-**Files to copy** let you propagate gitignored files — such as `.env` files or local config — from your repository root into each new workspace automatically, without writing a setup script. Conductor checks for a `.worktreeinclude` file at the repo root first, then the `file_include_globs` setting, and finally a default `.env*` pattern.
+**Environment variables** are available to every script Conductor runs. Use `CONDUCTOR_PORT` to give each workspace its own server port, `CONDUCTOR_ROOT_PATH` to reference the repository root from a workspace script, and `CONDUCTOR_IS_LOCAL` to branch on whether the script is running locally or in a cloud workspace. See [Environment variables](/configuration/environment-variables).
+
+**Files to copy** let you propagate gitignored files — such as `.env` files or local config — from your repository root into each new workspace automatically, without writing a setup script. Conductor checks for a `.worktreeinclude` file at the repo root first, then the `file_include_globs` setting, and finally a default `.env*` pattern. See [Files to copy](/workspaces/files-to-copy).
 
 **`.context` directory** is a gitignored directory inside each workspace that agents and teammates can use to leave notes, summaries, and handoff files for one another. Nothing in `.context` is committed or shared automatically.

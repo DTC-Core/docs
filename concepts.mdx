@@ -1,5 +1,5 @@
 ---
-title: "Core Concepts: Workspaces, Branches, and Agents"
+title: "Core Concepts: Workspaces, Branches, and Agents in Conductor"
 sidebarTitle: "Concepts"
 description: "Understand how Conductor organizes your work using repositories, git worktree workspaces, branches, and AI agents running in parallel."
 ---
@@ -60,7 +60,7 @@ Conductor reads settings from up to four files. Higher-precedence settings overr
 | `<repo>/.conductor/settings.toml` | Everyone, one repo | Yes — commit this file |
 | `~/.conductor/settings.toml` | Your machine, all repos | No — lives in your home directory |
 
-**Managed settings** (`~/.conductor/settings.managed.toml`) are controlled by your organization. They override everything else and disable the corresponding controls in Conductor's Settings UI.
+**Managed settings** (`~/.conductor/settings.managed.toml`) are controlled by your organization. They override everything else and disable the corresponding controls in Conductor's Settings UI. See [Managed settings](/configuration/managed-settings).
 
 **Repository local settings** (`<repo>/.conductor/settings.local.toml`) are your personal overrides for a single repository — API keys, local paths, or anything you do not want to commit. Add this file to `.gitignore`.
 
@@ -85,7 +85,7 @@ Scripts are shell commands Conductor runs at defined points in a workspace's lif
 
 [scripts]
 setup = "npm install"
-run = "npm run dev --port $CONDUCTOR_PORT"
+run = "npm run dev -- --port $CONDUCTOR_PORT"
 run_mode = "concurrent"
 ```
 
@@ -104,6 +104,57 @@ Scripts run from the workspace directory in a non-interactive `zsh` shell. Condu
 | `CONDUCTOR_WORKSPACE_NAME` | Name of the workspace |
 | `CONDUCTOR_DEFAULT_BRANCH` | Name of the default branch (usually `main`) |
 | `CONDUCTOR_IS_LOCAL` | `1` when running on your Mac, `0` in a cloud workspace |
+
+See [Environment variables](/configuration/environment-variables) for full details.
+
+## Environment variables for agents
+
+You can pass environment variables to agents using the `environment_variables` setting in your repository shared settings. This is useful for setting a custom API base URL or other values that agents need at runtime:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[environment_variables]
+ANTHROPIC_BASE_URL = "https://api.example.com"
+```
+
+## Prompts
+
+You can customize the instructions Conductor uses for built-in actions — such as code review, pull request creation, and error fixing — by adding a `[prompts]` section to your repository shared settings:
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[prompts]
+general = "Prefer small, reviewable changes and run the narrowest relevant tests."
+code_review = "Focus on correctness, missing tests, and behavior changes."
+```
+
+Available prompt keys include `general`, `code_review`, `create_pr`, `fix_errors`, `resolve_merge_conflicts`, and `rename_branch`.
+
+## Enterprise data privacy
+
+Set `enterprise_data_privacy = true` in your repository shared settings to enable Enterprise data privacy for every workspace in that repository. Organizations can also enforce this setting via managed settings (`~/.conductor/settings.managed.toml`) so that it applies to all repositories without requiring a per-repo change.
+
+```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+enterprise_data_privacy = true
+```
+
+See [Managed settings](/configuration/managed-settings) for details on organization-controlled configuration.
+
+## Files to copy
+
+When Conductor creates a workspace, it copies gitignored files from the repository root into the new workspace directory. This lets each workspace start with the `.env` files, local config, or certificates it needs, without putting them in a setup script.
+
+Conductor uses the first source it finds, in this order:
+
+1. `.worktreeinclude` — a file at the repository root listing glob patterns, one per line.
+2. `file_include_globs` — the same patterns expressed as a setting in `.conductor/settings.toml`.
+3. A built-in default that copies any file matching `.env*`.
+
+Use `.worktreeinclude` or `file_include_globs` for static files. Use `scripts.setup` when you need to run commands, install packages, generate files, or do anything beyond a straight copy. See [Files to copy](/workspaces/files-to-copy).
 
 ## `.context` directory
 

@@ -1,7 +1,7 @@
 ---
-title: "Merge Agent Work from Conductor Workspaces"
+title: "Open Pull Requests and Merge Agent Work in Conductor"
 sidebarTitle: "Merge"
-description: "Learn how to open pull requests, handle merge conflicts, and merge agent work from Conductor workspaces into your main branch."
+description: "Open pull requests, resolve merge conflicts, and merge agent work from Conductor workspaces into your main branch using built-in workflow actions."
 ---
 
 Once you have reviewed the diff and confirmed that checks pass, you are ready to move the agent's work from its workspace branch into your main branch. Conductor provides actions for each step of that flow — opening a PR, resolving conflicts, merging, and cleaning up the workspace afterward — so you can complete the entire process without leaving the app.
@@ -40,6 +40,17 @@ resolve_merge_conflicts = "Resolve conflicts by preferring the workspace branch 
 ```
 
 After resolution, review the result in the diff viewer before proceeding. Conflict resolution is a high-risk operation — always verify that the merged output is correct.
+
+## Running a code review
+
+Before you open a PR, use the **Code Review** action to have an agent inspect the workspace changes and surface potential issues. You can customize what the agent focuses on with `prompts.code_review`:
+
+```toml
+[prompts]
+code_review = "Focus on correctness, missing tests, and behavior changes."
+```
+
+The agent reads the diff and reports findings in the workspace. Use this alongside the diff viewer and Checks panel to catch issues before the PR is created.
 
 ## Renaming branches before PR
 

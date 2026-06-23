@@ -1,5 +1,5 @@
 ---
-title: "Copy Gitignored Files into Every New Workspace"
+title: "Copy Gitignored Files into Every New Conductor Workspace"
 sidebarTitle: "Files to Copy"
 description: "Use .worktreeinclude or file_include_globs to automatically copy .env files, local config, and other gitignored assets into each new Conductor workspace."
 ---
@@ -24,7 +24,7 @@ Files are copied before the setup script runs, so your setup script can rely on 
 
 Create a `.worktreeinclude` file at the root of your repository — the same directory where `.git` lives. Add one glob pattern per line:
 
-```
+```text
 .env
 .env.local
 config/local.json
@@ -46,7 +46,7 @@ file_include_globs = ".env*\nconfig/*.local.json\n"
 
 This is equivalent to a `.worktreeinclude` file containing:
 
-```
+```text
 .env*
 config/*.local.json
 ```

@@ -1,5 +1,5 @@
 ---
-title: "Get Started with Conductor in Minutes"
+title: "Quickstart: Run Your First AI Agent with Conductor"
 sidebarTitle: "Quickstart"
 description: "Install Conductor on your Mac, connect a repository, create your first workspace, and run an AI coding agent in under five minutes."
 ---
@@ -42,7 +42,7 @@ This guide walks you through everything you need to go from zero to a running AI
 
     [scripts]
     setup = "npm install"
-    run = "npm run dev --port $CONDUCTOR_PORT"
+    run = "npm run dev -- --port $CONDUCTOR_PORT"
     run_mode = "concurrent"
     ```
 
@@ -63,10 +63,6 @@ This guide walks you through everything you need to go from zero to a running AI
     Type your first prompt and the agent gets to work — reading, editing, and creating files entirely within this workspace's branch. When you are happy with the result, review the diff, open a pull request, and merge.
   </Step>
 </Steps>
-
-<Tip>
-  Use `$CONDUCTOR_PORT` whenever your project supports a configurable port. Conductor assigns each workspace its own port range so you can run servers in multiple workspaces at the same time without collisions.
-</Tip>
 
 <Note>
   Each workspace contains a gitignored `.context` directory. You can drop notes, task summaries, or handoff files there to share context between agents or teammates — nothing in `.context` is committed automatically.

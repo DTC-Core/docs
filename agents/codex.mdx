@@ -1,7 +1,7 @@
 ---
-title: "Using OpenAI Codex in Conductor Workspaces"
+title: "OpenAI Codex Agent: Modes, Providers, and Controls"
 sidebarTitle: "Codex"
-description: "Run OpenAI Codex inside Conductor workspaces with Codex personality controls, provider configuration, and parallel workspace support."
+description: "Run OpenAI Codex inside Conductor workspaces with personality controls, plan mode, provider configuration, and parallel workspace support on macOS."
 ---
 
 Codex is OpenAI's coding agent. Conductor runs it locally on your Mac inside isolated git worktree workspaces, giving you the same parallel workspace model available for Claude Code. Each Codex session runs on its own branch and workspace directory, so multiple sessions never interfere with each other.
@@ -17,6 +17,8 @@ Conductor launches Codex using the executable installed on your Mac. You must ha
 If you have installed Codex in a non-standard location, override the path in your settings:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 codex_executable_path = "/path/to/your/codex"
 ```
 
@@ -27,17 +29,35 @@ Place this in your repository settings (`<repo>/.conductor/settings.toml`) for a
 By default, Codex connects to OpenAI using the credentials on your Mac. To specify a different provider, set `codex_provider` in your repository settings:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 codex_provider = "openai"
 ```
 
 If your team routes OpenAI requests through a proxy or custom base URL, pass the URL as an environment variable in your settings:
 
 ```toml
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
 [environment_variables]
 OPENAI_BASE_URL = "https://your-proxy.example.com"
 ```
 
 Environment variables in the `[environment_variables]` block are passed to the Codex process for every session in that repository.
+
+## Plan mode and fast mode
+
+Conductor gives you two modes for controlling how Codex begins work on a task.
+
+**Plan mode** instructs Codex to write a structured plan before making any changes. The agent describes the steps it intends to take, and you can review and adjust the plan before it executes. Use plan mode for complex tasks, large refactors, or situations where you want to confirm the agent's interpretation of your prompt before any code is written.
+
+**Fast mode** has Codex execute immediately without stopping to plan. Use fast mode for straightforward, well-scoped tasks where the path forward is clear and speed matters more than an explicit review step.
+
+Switch between modes in Conductor's session controls before starting or during an active session.
+
+## Model reasoning controls
+
+Conductor exposes reasoning depth controls for Codex that let you tune how much effort the model spends reasoning before responding. Higher reasoning settings produce more deliberate, thorough outputs but take longer. Adjust the depth per session to match the task — use higher settings for complex architectural work and lower settings for simple, well-defined edits.
 
 ## Codex personality
 
@@ -48,6 +68,18 @@ Conductor exposes personality controls for Codex that let you shape how the agen
 - **Approach** — how the agent frames its problem-solving strategy, such as whether it prefers incremental changes or tackles the full solution in one pass.
 
 Adjust personality settings in Conductor's session controls to match your workflow and the nature of the task you're working on.
+
+## Instruction files
+
+You can provide a per-repository instruction file that Codex reads at the start of every session. Use this file to encode project-specific context: coding conventions, naming rules, testing requirements, architectural constraints, or anything else the agent should keep in mind while working in the codebase.
+
+Instruction files reduce the need to repeat the same context in every prompt and help the agent produce output that fits your project's standards from the first response. Place the instruction file in your repository following the path convention that Codex recognizes for automatic loading.
+
+## Todos and slash commands
+
+During a session, Codex maintains a **todo list** — a running task list it updates as it works through multi-step problems. You can inspect the current todos to see what the agent plans to do next and confirm it is still aligned with your intent.
+
+Codex also responds to **slash commands** during a session. Slash commands provide in-conversation shortcuts for common actions like resuming context after an interruption, clearing conversation history, or triggering specific agent behaviors without writing a full prompt.
 
 ## Running Codex in parallel
 
